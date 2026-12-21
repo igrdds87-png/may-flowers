@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { X, Trash2, Plus, Minus, MessageCircle, ShoppingBag } from 'lucide-react';
 import { formatBRL, buildWhatsAppUrl } from '../utils/format';
+import { locate } from '../lib/location';
 
 export default function CartDrawer({
   isOpen,
@@ -16,10 +17,13 @@ export default function CartDrawer({
     neighborhood: '',
     otherNeighborhood: '',
     address: '',
+    mapUrl: '',
     date: '',
     cardMessage: '',
   });
   const [error, setError] = useState('');
+  const [locating, setLocating] = useState(false);
+  const [locationNote, setLocationNote] = useState('');
   const now = new Date();
   const today = new Date(now.getTime() - now.getTimezoneOffset() * 60000)
     .toISOString()
@@ -43,6 +47,29 @@ export default function CartDrawer({
 
   const zone = zones.find((z) => z.name === customer.neighborhood);
   const fee = zone ? Number(zone.price) : 0;
+
+  const useMyLocation = async () => {
+    setLocating(true);
+    setLocationNote('');
+    try {
+      const found = await locate(zones);
+      setCustomer((c) => ({
+        ...c,
+        mapUrl: found.mapUrl,
+        neighborhood: found.zone || c.neighborhood,
+        address: c.address || found.road,
+      }));
+      setLocationNote(
+        found.zone
+          ? `Localização anexada. Confira se o bairro é ${found.zone} e complete o número.`
+          : 'Localização anexada. Agora escolha o bairro e complete o endereço.'
+      );
+    } catch {
+      setLocationNote('Não consegui pegar a localização. Preencha o endereço normalmente.');
+    } finally {
+      setLocating(false);
+    }
+  };
 
   const handleCheckout = (e) => {
     e.preventDefault();
@@ -210,6 +237,24 @@ export default function CartDrawer({
                     placeholder="Ex: Maria Silva"
                     className="w-full bg-white border border-[#1C1C1E]/15 px-3.5 py-2.5 text-sm text-[#1C1C1E] placeholder:text-[#1C1C1E]/35 focus:outline-none focus:border-[#6D1D3A]"
                   />
+                </div>
+
+                <div className="space-y-2">
+                  <button
+                    type="button"
+                    onClick={useMyLocation}
+                    disabled={locating}
+                    className="w-full py-3 border border-[#6D1D3A]/40 bg-white text-[11px] uppercase tracking-[0.18em] text-[#6D1D3A] disabled:opacity-50"
+                  >
+                    {locating ? 'Localizando...' : 'Entregar onde estou agora'}
+                  </button>
+                  <p className="text-[11px] text-[#1C1C1E]/50">Se for presente para outro lugar, digite o endereço de quem vai receber. Mapa: OpenStreetMap.</p>
+                  {locationNote && <p role="status" className="text-xs text-[#1C1C1E]/70">{locationNote}</p>}
+                  {customer.mapUrl && (
+                    <a href={customer.mapUrl} target="_blank" rel="noopener noreferrer" className="text-xs underline text-[#6D1D3A]">
+                      Conferir no Google Maps
+                    </a>
+                  )}
                 </div>
 
                 {customer.neighborhood === 'Outro bairro' && (

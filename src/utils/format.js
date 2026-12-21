@@ -39,6 +39,7 @@ export function buildWhatsAppUrl({ phone, items, customer, total, fee = null }) 
   lines.push(`• Cliente: ${customer.name.trim()}`);
   lines.push(`• Bairro (Macapá/região): ${customer.neighborhood.trim()}`);
   lines.push(`• Endereço: ${customer.address.trim()}`);
+  if (customer.mapUrl) lines.push(`• Localização: ${customer.mapUrl}`);
   if (customer.date) {
     const [y, m, d] = customer.date.split('-');
     lines.push(`• Data desejada: ${d && m && y ? `${d}/${m}/${y}` : customer.date}`);
