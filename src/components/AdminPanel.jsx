@@ -18,6 +18,12 @@ import {
 } from 'lucide-react';
 import { formatBRL } from '../utils/format';
 
+// A May entra só com usuário e senha; o Supabase exige formato de e-mail por dentro.
+const toLoginEmail = (value) => {
+  const user = value.trim().toLowerCase();
+  return user.includes('@') ? user : `${user}@mayflowers.local`;
+};
+
 const PRODUCT_STATUSES = ['Ativo', 'Pausado', 'Esgotado'];
 
 export default function AdminPanel({
@@ -86,9 +92,9 @@ export default function AdminPanel({
     setSigningIn(true);
     setPinError('');
     try {
-      const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+      const { error } = await supabase.auth.signInWithPassword({ email: toLoginEmail(email), password });
       if (error) {
-        setPinError('E-mail ou senha incorretos.');
+        setPinError('Usuário ou senha incorretos.');
       } else if (await checkIsAdmin()) {
         setUnlocked(true);
         setPassword('');
@@ -280,7 +286,7 @@ export default function AdminPanel({
 
           {supabase ? (
           <form onSubmit={handleLogin} className="space-y-4">
-            <input type="email" required autoComplete="username" placeholder="E-mail" value={email}
+            <input type="text" required autoComplete="username" autoCapitalize="none" autoCorrect="off" placeholder="Usuário" value={email}
               onChange={(e) => setEmail(e.target.value)} className="w-full bg-[#FAF7F2] border border-[#1C1C1E]/15 px-4 py-3 text-base text-[#1C1C1E] focus:outline-none focus:border-[#6D1D3A]" />
             <input type="password" required autoComplete="current-password" placeholder="Senha" value={password}
               onChange={(e) => setPassword(e.target.value)} className="w-full bg-[#FAF7F2] border border-[#1C1C1E]/15 px-4 py-3 text-base text-[#1C1C1E] focus:outline-none focus:border-[#6D1D3A]" />
