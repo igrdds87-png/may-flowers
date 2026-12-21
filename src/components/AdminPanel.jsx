@@ -47,6 +47,9 @@ export default function AdminPanel({
   const [signingIn, setSigningIn] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState('');
+  const [nextPassword, setNextPassword] = useState('');
+  const [repeatPassword, setRepeatPassword] = useState('');
+  const [passwordNotice, setPasswordNotice] = useState('');
   const [activeTab, setActiveTab] = useState('produtos');
 
   const defaultCategory = categories[0] || 'Buquês';
@@ -107,6 +110,27 @@ export default function AdminPanel({
     } finally {
       setSigningIn(false);
     }
+  };
+
+  const handleChangePassword = async (e) => {
+    e.preventDefault();
+    if (nextPassword.length < 8) {
+      setPasswordNotice('A nova senha precisa ter pelo menos 8 caracteres.');
+      return;
+    }
+    if (nextPassword !== repeatPassword) {
+      setPasswordNotice('As duas senhas não são iguais.');
+      return;
+    }
+    setPasswordNotice('Salvando...');
+    const { error } = await supabase.auth.updateUser({ password: nextPassword });
+    if (error) {
+      setPasswordNotice('Não foi possível trocar. Saia, entre de novo e tente outra vez.');
+      return;
+    }
+    setNextPassword('');
+    setRepeatPassword('');
+    setPasswordNotice('Senha alterada.');
   };
 
   const handlePinSubmit = (e) => {
@@ -864,6 +888,20 @@ export default function AdminPanel({
                 )}
               </div>
             </form>
+
+            {supabase && (
+              <form onSubmit={handleChangePassword} className="bg-white border border-[#1C1C1E]/10 p-5 sm:p-6 space-y-4">
+                <h3 className="font-editorial text-xl text-[#1C1C1E]">Alterar senha</h3>
+                <input type="password" autoComplete="new-password" placeholder="Nova senha" value={nextPassword}
+                  onChange={(e) => setNextPassword(e.target.value)} className="w-full bg-[#FAF7F2] border border-[#1C1C1E]/15 px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#6D1D3A]" />
+                <input type="password" autoComplete="new-password" placeholder="Repita a nova senha" value={repeatPassword}
+                  onChange={(e) => setRepeatPassword(e.target.value)} className="w-full bg-[#FAF7F2] border border-[#1C1C1E]/15 px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#6D1D3A]" />
+                {passwordNotice && <p role="status" className="text-xs text-[#6D1D3A]">{passwordNotice}</p>}
+                <button type="submit" className="px-6 py-3 sm:py-2.5 bg-[#6D1D3A] text-white text-[11px] uppercase tracking-[0.2em] hover:bg-[#54142B]">
+                  Salvar nova senha
+                </button>
+              </form>
+            )}
 
             <div className="pt-4 border-t border-[#1C1C1E]/10">
               <button
