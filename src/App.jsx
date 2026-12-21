@@ -253,9 +253,6 @@ export default function App() {
                   key={product.id}
                   product={product}
                   onOpenDetails={setSelectedProduct}
-                  onQuickAdd={(prod) =>
-                    handleAddToCart({ product: prod, addons: [], quantity: 1 })
-                  }
                 />
               ))}
             </div>
@@ -307,7 +304,6 @@ export default function App() {
       {/* Product Details Modal */}
       <ProductModal
         product={selectedProduct}
-        leadTime={settings.leadTime}
         addons={addons}
         onClose={() => setSelectedProduct(null)}
         onAddToCart={handleAddToCart}

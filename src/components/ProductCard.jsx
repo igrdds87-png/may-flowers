@@ -1,9 +1,8 @@
 import React from 'react';
-import { Plus } from 'lucide-react';
 import { formatBRL } from '../utils/format';
 import { getProductAvailability } from '../data/initialData';
 
-export default function ProductCard({ product, onOpenDetails, onQuickAdd }) {
+export default function ProductCard({ product, onOpenDetails }) {
   const availability = getProductAvailability(product);
 
   const badgeClass =
@@ -41,7 +40,7 @@ export default function ProductCard({ product, onOpenDetails, onQuickAdd }) {
         <span
           className={`absolute top-2 left-2 sm:top-3 sm:left-3 px-2 sm:px-2.5 py-0.5 sm:py-1 text-[9px] sm:text-[10px] uppercase tracking-[0.14em] sm:tracking-[0.18em] backdrop-blur-sm ${badgeClass}`}
         >
-          {availability.label}
+          {availability.available ? 'Sob encomenda' : availability.label}
         </span>
 
         {product.featured && availability.available && (
@@ -64,32 +63,13 @@ export default function ProductCard({ product, onOpenDetails, onQuickAdd }) {
           >
             {product.name}
           </button>
-          <p className="mt-1 text-xs sm:text-sm font-normal text-[#1C1C1E]/85">
-            A partir de {formatBRL(product.price)}
-          </p>
+          <div className="mt-2 cursor-pointer" onClick={() => onOpenDetails(product)}>
+            <p className="text-[11px] uppercase tracking-[0.18em] font-semibold text-[#6D1D3A]">A partir de</p>
+            <p className="font-editorial text-2xl sm:text-3xl leading-tight text-[#6D1D3A]">{formatBRL(product.price)}</p>
+            <p className="mt-1 text-[11px] sm:text-xs font-medium text-[#1C1C1E]/80">Tamanhos variados</p>
+          </div>
         </div>
 
-        <div className="flex items-center gap-2 pt-0.5">
-          <button
-            type="button"
-            disabled={!availability.available}
-            onClick={() => onQuickAdd(product)}
-            className={`flex-1 inline-flex items-center justify-center gap-1 sm:gap-1.5 py-2.5 px-3 sm:px-4 text-[10px] sm:text-[11px] uppercase tracking-[0.16em] sm:tracking-[0.18em] transition-colors ${
-              availability.available
-                ? 'bg-[#6D1D3A] text-white hover:bg-[#54142B] active:bg-[#54142B]'
-                : 'bg-[#1C1C1E]/10 text-[#1C1C1E]/40 cursor-not-allowed'
-            }`}
-          >
-            {availability.available ? (
-              <>
-                <Plus className="w-3.5 h-3.5 stroke-[1.75]" />
-                {availability.tone === 'order' ? 'Encomendar' : 'Adicionar'}
-              </>
-            ) : (
-              'Indisponível'
-            )}
-          </button>
-        </div>
       </div>
     </article>
   );

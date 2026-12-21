@@ -3,7 +3,7 @@ import { X, Plus, Minus, Check } from 'lucide-react';
 import { formatBRL } from '../utils/format';
 import { getProductAvailability } from '../data/initialData';
 
-export default function ProductModal({ product, addons, onClose, onAddToCart, leadTime }) {
+export default function ProductModal({ product, addons, onClose, onAddToCart }) {
   const [selectedAddonIds, setSelectedAddonIds] = useState([]);
   const [quantity, setQuantity] = useState(1);
 
@@ -87,10 +87,7 @@ export default function ProductModal({ product, addons, onClose, onAddToCart, le
                   availability.available ? 'text-[#6D1D3A] font-medium' : 'text-[#1C1C1E]/50'
                 }
               >
-                {availability.label}
-                {product.stock > 0 && availability.available
-                  ? ` (${product.stock} disp.)`
-                  : ''}
+                {availability.available ? 'Sob encomenda' : availability.label}
               </span>
             </div>
 
@@ -98,18 +95,20 @@ export default function ProductModal({ product, addons, onClose, onAddToCart, le
               <h2 className="font-editorial text-3xl text-[#1C1C1E] leading-tight">
                 {product.name}
               </h2>
-              <p className="mt-1.5 text-lg text-[#6D1D3A] font-medium">
-                A partir de {formatBRL(product.price)}
-              </p>
-                <p className="text-xs text-[#1C1C1E]/60">Disponível em tamanhos variados. O valor final depende do tamanho e é confirmado no WhatsApp.</p>
+              <div className="mt-3 border-l-2 border-[#6D1D3A] bg-white px-4 py-3">
+                <p className="text-[11px] uppercase tracking-[0.18em] font-semibold text-[#6D1D3A]">A partir de</p>
+                <p className="font-editorial text-4xl leading-tight text-[#6D1D3A]">{formatBRL(product.price)}</p>
+                <p className="mt-1 text-sm font-medium text-[#1C1C1E]">Tamanhos variados</p>
+                <p className="text-xs text-[#1C1C1E]/65">O valor final depende do tamanho escolhido.</p>
+              </div>
             </div>
 
             <p className="text-sm text-[#1C1C1E]/75 font-light leading-relaxed">
               {product.description}
             </p>
 
-            {availability.tone === 'order' && leadTime && (
-              <p className="text-sm text-[#6D1D3A]">Prazo da encomenda: {leadTime}</p>
+            {availability.available && (
+              <p className="text-sm text-[#6D1D3A]">Feito por encomenda. O prazo de entrega é combinado com a May no WhatsApp.</p>
             )}
 
             {/* Optional Add-ons */}
@@ -189,14 +188,14 @@ export default function ProductModal({ product, addons, onClose, onAddToCart, le
               type="button"
               disabled={!availability.available}
               onClick={handleConfirm}
-              className={`flex-1 h-11 px-6 text-[11px] uppercase tracking-[0.2em] transition-colors ${
+              className={`sm:flex-1 shrink-0 min-h-[48px] py-3 px-4 sm:px-6 text-[11px] uppercase tracking-[0.2em] transition-colors ${
                 availability.available
                   ? 'bg-[#6D1D3A] text-white hover:bg-[#54142B]'
                   : 'bg-[#1C1C1E]/15 text-[#1C1C1E]/45 cursor-not-allowed'
               }`}
             >
               {availability.available
-                ? `Adicionar à Sacola • a partir de ${formatBRL(totalPrice)}`
+                ? `Encomendar • a partir de ${formatBRL(totalPrice)}`
                 : 'Produto Esgotado'}
             </button>
           </div>
