@@ -200,6 +200,10 @@ export default function App() {
       {/* Subtle Falling Flowers Background Layer */}
       <FallingFlowers />
 
+      {settings.notice && (
+        <p className="relative z-10 bg-[#6D1D3A] text-white text-center text-xs tracking-[0.08em] px-4 py-2">{settings.notice}</p>
+      )}
+
       <Header
         categories={categories}
         activeCategory={activeCategory}
@@ -212,6 +216,17 @@ export default function App() {
         <Hero />
 
         {/* Catalog Section */}
+        {activeCategory === 'Todos' && products.some((p) => p.bestSeller && p.status === 'Ativo') && (
+          <section aria-label="Mais vendidos" className="max-w-7xl mx-auto px-4 sm:px-8 pt-12 sm:pt-16">
+            <h2 className="font-editorial text-3xl sm:text-4xl mb-6">Mais vendidos</h2>
+            <div className="grid grid-cols-2 lg:grid-cols-3 gap-x-4 sm:gap-x-8 gap-y-10">
+              {products.filter((p) => p.bestSeller && p.status === 'Ativo').map((product) => (
+                <ProductCard key={product.id} product={product} onOpenDetails={setSelectedProduct} />
+              ))}
+            </div>
+          </section>
+        )}
+
         <section
           id="catalogo"
           className="max-w-7xl mx-auto px-4 sm:px-8 py-12 sm:py-20 border-t border-[#1C1C1E]/8"
@@ -257,6 +272,23 @@ export default function App() {
               ))}
             </div>
           )}
+        </section>
+
+        <section aria-label="Como encomendar" className="max-w-3xl mx-auto px-5 py-12 text-center">
+          <h2 className="font-editorial text-2xl sm:text-3xl mb-8">Como encomendar</h2>
+          <ol className="grid sm:grid-cols-3 gap-8">
+            {[
+              ['Escolha', 'Toque no arranjo que gostou e veja os detalhes.'],
+              ['Envie', 'Informe o endereço e mande o pedido pelo WhatsApp.'],
+              ['Combine', 'Tamanho, valor final e prazo são acertados com a May.'],
+            ].map(([title, text], index) => (
+              <li key={title}>
+                <p className="font-editorial text-3xl text-[#C5A059]">{index + 1}</p>
+                <p className="mt-1 text-[11px] uppercase tracking-[0.18em] text-[#6D1D3A]">{title}</p>
+                <p className="mt-2 text-sm font-light text-[#1C1C1E]/70">{text}</p>
+              </li>
+            ))}
+          </ol>
         </section>
       </main>
 

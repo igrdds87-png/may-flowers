@@ -44,6 +44,23 @@ function Field({ label, help, children }) {
   );
 }
 
+// Troca um item de lugar com o vizinho.
+const move = (list, index, step) => {
+  const next = [...list];
+  [next[index], next[index + step]] = [next[index + step], next[index]];
+  return next;
+};
+
+function Arrows({ index, total, label, onMove }) {
+  const style = 'px-4 py-2 border border-[#1C1C1E]/20 bg-white text-base disabled:opacity-25';
+  return (
+    <div className="flex gap-2">
+      <button type="button" className={style} disabled={index === 0} aria-label={`Subir ${label}`} onClick={() => onMove(-1)}>↑</button>
+      <button type="button" className={style} disabled={index === total - 1} aria-label={`Descer ${label}`} onClick={() => onMove(1)}>↓</button>
+    </div>
+  );
+}
+
 function ProductWizard({ product, categories, onSave, onCancel }) {
   const [step, setStep] = useState(0);
   const [form, setForm] = useState(() => ({
@@ -53,6 +70,7 @@ function ProductWizard({ product, categories, onSave, onCancel }) {
     category: product?.category || categories[0],
     image: product?.image || '',
     featured: Boolean(product?.featured),
+    bestSeller: Boolean(product?.bestSeller),
     situation: product ? situationOf(product) : 'pronto',
     stock: product?.stock > 0 ? String(product.stock) : '1',
   }));
@@ -170,8 +188,8 @@ function ProductWizard({ product, categories, onSave, onCancel }) {
           <p className="text-sm">{form.category} • {SITUATIONS.find((s) => s.id === form.situation).title}</p>
           <p className="text-sm text-[#1C1C1E]/70">{form.description}</p>
           <label className="flex items-center gap-3 text-base pt-2">
-            <input type="checkbox" className="w-5 h-5 accent-[#6D1D3A]" checked={form.featured} onChange={(e) => set({ featured: e.target.checked })} />
-            Marcar como destaque
+            <input type="checkbox" className="w-5 h-5 accent-[#6D1D3A]" checked={form.bestSeller} onChange={(e) => set({ bestSeller: e.target.checked })} />
+            Mostrar em “Mais vendidos”
           </label>
         </div>
       )}
@@ -245,7 +263,7 @@ export default function AdminPanel({
   const [category, setCategory] = useState('');
   const [notice, setNotice] = useState('');
   const [whatsapp, setWhatsapp] = useState(settings.whatsapp);
-  const [leadTime, setLeadTime] = useState(settings.leadTime || '');
+  const [banner, setBanner] = useState(settings.notice || '');
   const [nextPassword, setNextPassword] = useState('');
   const [repeatPassword, setRepeatPassword] = useState('');
 
@@ -325,11 +343,11 @@ export default function AdminPanel({
   const zones = settings.delivery || [];
   const MENU = [
     ['novo', 'Colocar um produto novo', 'Foto, nome e preço, um passo de cada vez'],
-    ['produtos', 'Mudar meus produtos', `Preço, foto, descrição ou esgotado (${products.length})`],
+    ['produtos', 'Mudar meus produtos', `Preço, foto, ordem ou mais vendidos (${products.length})`],
     ['frete', 'Preço da entrega', zones.length ? `${zones.length} bairros cadastrados` : 'Nenhum bairro cadastrado ainda'],
     ['extras', 'Extras', 'Chocolate, pelúcia, cartão'],
-    ['categorias', 'Categorias', 'Os nomes do menu do site'],
-    ['loja', 'WhatsApp, prazo e senha', 'Dados da loja'],
+    ['categorias', 'Categorias', 'Nomes e ordem do menu do site'],
+    ['loja', 'WhatsApp, aviso e senha', 'Dados da loja'],
   ];
 
   return (
@@ -382,8 +400,13 @@ export default function AdminPanel({
         {screen === 'produtos' && (
           <>
             <h1 className="font-editorial text-3xl">Meus produtos</h1>
-            {products.map((p) => (
+            <p className="text-base">As setas mudam a ordem em que aparecem no site.</p>
+            {products.map((p, index) => (
               <div key={p.id} className={`${CARD} space-y-3`}>
+                <div className="flex items-center justify-between">
+                  <span className="text-sm text-[#1C1C1E]/60">Posição {index + 1}{p.bestSeller ? ' • Mais vendido' : ''}</span>
+                  <Arrows index={index} total={products.length} label={p.name} onMove={(step) => setProducts((prev) => move(prev, index, step))} />
+                </div>
                 <div className="flex gap-3">
                   <img src={p.image} alt="" className="w-20 h-24 object-cover" />
                   <div>
@@ -435,9 +458,10 @@ export default function AdminPanel({
               <button type="submit" className={PRIMARY}>Adicionar categoria</button>
             </form>
             {notice && <p className="text-sm text-[#6D1D3A]">{notice}</p>}
-            {categories.map((c) => (
-              <div key={c} className={`${CARD} flex items-center justify-between`}>
-                <span className="text-base">{c}</span>
+            {categories.map((c, index) => (
+              <div key={c} className={`${CARD} flex items-center gap-3`}>
+                <Arrows index={index} total={categories.length} label={c} onMove={(step) => setCategories((prev) => move(prev, index, step))} />
+                <span className="text-base flex-1">{c}</span>
                 <button type="button" className="px-3 py-2 border border-[#1C1C1E]/20 text-sm text-[#6D1D3A]" onClick={() => {
                   if (categories.length <= 1) return setNotice('Precisa ficar pelo menos uma categoria.');
                   if (products.some((p) => p.category === c)) return setNotice(`Há produtos em "${c}". Mude a categoria deles antes.`);
@@ -453,11 +477,11 @@ export default function AdminPanel({
             <h1 className="font-editorial text-3xl">Dados da loja</h1>
             <form className={`${CARD} space-y-4`} onSubmit={(e) => {
               e.preventDefault();
-              setSettings((prev) => ({ ...prev, whatsapp: whatsapp.replace(/\D/g, '') || prev.whatsapp, leadTime: leadTime.trim() }));
+              setSettings((prev) => ({ ...prev, whatsapp: whatsapp.replace(/\D/g, '') || prev.whatsapp, notice: banner.trim() }));
               setNotice('Dados salvos.');
             }}>
               <Field label="WhatsApp que recebe os pedidos" help="Com 55 e o DDD."><input className={INPUT} inputMode="numeric" value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} /></Field>
-              <Field label="Prazo da encomenda" help="Aparece nos produtos sob encomenda. Ex: 3 dias"><input className={INPUT} value={leadTime} onChange={(e) => setLeadTime(e.target.value)} /></Field>
+              <Field label="Aviso no topo do site" help="Ex: Encomendas de Natal até dia 23. Deixe vazio para não aparecer."><input className={INPUT} maxLength={90} value={banner} onChange={(e) => setBanner(e.target.value)} /></Field>
               <button type="submit" className={PRIMARY}>Salvar</button>
             </form>
             {supabase && (
