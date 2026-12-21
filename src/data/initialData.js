@@ -83,6 +83,23 @@ export const INITIAL_SETTINGS = {
   pin: '1234',
   instagram: '@may_flowers_mcp',
   city: 'Macapá, AP',
+  delivery: [
+    { id: 'zona-1', name: 'Açaí', price: 10 },
+    { id: 'zona-2', name: 'Brasil Novo', price: 5 },
+    { id: 'zona-3', name: 'Buritizal', price: 15 },
+    { id: 'zona-4', name: 'Centro', price: 10 },
+    { id: 'zona-5', name: 'Infraero', price: 10 },
+    { id: 'zona-6', name: 'Ipê', price: 5 },
+    { id: 'zona-7', name: 'Jardim Felicidade', price: 5 },
+    { id: 'zona-8', name: 'Macapaba', price: 10 },
+    { id: 'zona-9', name: 'Nova Colina', price: 5 },
+    { id: 'zona-10', name: 'Novo Buritizal', price: 15 },
+    { id: 'zona-11', name: 'Novo Horizonte', price: 5 },
+    { id: 'zona-12', name: 'Pacoval', price: 10 },
+    { id: 'zona-13', name: 'Perpétuo Socorro', price: 10 },
+    { id: 'zona-14', name: 'Santa Rita', price: 10 },
+    { id: 'zona-15', name: 'São Lázaro', price: 5 },
+  ],
 };
 
 export function loadFromStorage(key, fallback) {

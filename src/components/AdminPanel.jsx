@@ -324,12 +324,12 @@ export default function AdminPanel({
 
   const zones = settings.delivery || [];
   const MENU = [
-    ['novo', '➕ Colocar um produto novo', 'Foto, nome e preço, um passo de cada vez'],
-    ['produtos', '💐 Mudar meus produtos', `Preço, foto, descrição ou esgotado (${products.length})`],
-    ['frete', '🛵 Preço da entrega', zones.length ? `${zones.length} bairros cadastrados` : 'Nenhum bairro cadastrado ainda'],
-    ['extras', '🎁 Extras', 'Chocolate, pelúcia, cartão'],
-    ['categorias', '🗂️ Categorias', 'Os nomes do menu do site'],
-    ['loja', '⚙️ WhatsApp, prazo e senha', 'Dados da loja'],
+    ['novo', 'Colocar um produto novo', 'Foto, nome e preço, um passo de cada vez'],
+    ['produtos', 'Mudar meus produtos', `Preço, foto, descrição ou esgotado (${products.length})`],
+    ['frete', 'Preço da entrega', zones.length ? `${zones.length} bairros cadastrados` : 'Nenhum bairro cadastrado ainda'],
+    ['extras', 'Extras', 'Chocolate, pelúcia, cartão'],
+    ['categorias', 'Categorias', 'Os nomes do menu do site'],
+    ['loja', 'WhatsApp, prazo e senha', 'Dados da loja'],
   ];
 
   return (

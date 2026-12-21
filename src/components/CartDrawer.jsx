@@ -14,6 +14,8 @@ export default function CartDrawer({
   const [customer, setCustomer] = useState({
     name: '',
     neighborhood: '',
+    otherNeighborhood: '',
+    address: '',
     date: '',
     cardMessage: '',
   });
@@ -45,8 +47,10 @@ export default function CartDrawer({
   const handleCheckout = (e) => {
     e.preventDefault();
     if (items.length === 0) return;
-    if (!customer.name.trim() || !customer.neighborhood.trim()) {
-      setError('Por favor, informe seu nome e o bairro para entrega.');
+    const other = customer.neighborhood === 'Outro bairro';
+    const neighborhood = other ? customer.otherNeighborhood.trim() : customer.neighborhood.trim();
+    if (!customer.name.trim() || !neighborhood || !customer.address.trim()) {
+      setError('Por favor, informe seu nome, o bairro e o endereço.');
       return;
     }
     if (customer.date && customer.date < today) {
@@ -57,7 +61,7 @@ export default function CartDrawer({
     const url = buildWhatsAppUrl({
       phone: whatsappNumber,
       items,
-      customer,
+      customer: { ...customer, neighborhood },
       total: subtotal + fee,
       fee: zone ? fee : null,
     });
@@ -205,6 +209,36 @@ export default function CartDrawer({
                     }
                     placeholder="Ex: Maria Silva"
                     className="w-full bg-white border border-[#1C1C1E]/15 px-3.5 py-2.5 text-sm text-[#1C1C1E] placeholder:text-[#1C1C1E]/35 focus:outline-none focus:border-[#6D1D3A]"
+                  />
+                </div>
+
+                {customer.neighborhood === 'Outro bairro' && (
+                  <div>
+                    <label className="block text-[11px] uppercase tracking-[0.14em] text-[#1C1C1E]/60 mb-1.5">
+                      Qual bairro? * (frete a combinar)
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={customer.otherNeighborhood}
+                      onChange={(e) => setCustomer((c) => ({ ...c, otherNeighborhood: e.target.value }))}
+                      className="w-full bg-white border border-[#1C1C1E]/15 px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#6D1D3A]"
+                    />
+                  </div>
+                )}
+
+                <div>
+                  <label className="block text-[11px] uppercase tracking-[0.14em] text-[#1C1C1E]/60 mb-1.5">
+                    Endereço *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    autoComplete="street-address"
+                    value={customer.address}
+                    onChange={(e) => setCustomer((c) => ({ ...c, address: e.target.value }))}
+                    placeholder="Rua, número e ponto de referência"
+                    className="w-full bg-white border border-[#1C1C1E]/15 px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#6D1D3A]"
                   />
                 </div>
 
