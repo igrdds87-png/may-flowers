@@ -17,6 +17,10 @@ export default function CartDrawer({
     cardMessage: '',
   });
   const [error, setError] = useState('');
+  const now = new Date();
+  const today = new Date(now.getTime() - now.getTimezoneOffset() * 60000)
+    .toISOString()
+    .slice(0, 10);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -39,6 +43,10 @@ export default function CartDrawer({
     if (items.length === 0) return;
     if (!customer.name.trim() || !customer.neighborhood.trim()) {
       setError('Por favor, informe seu nome e o bairro para entrega.');
+      return;
+    }
+    if (customer.date && customer.date < today) {
+      setError('Escolha uma data de hoje em diante.');
       return;
     }
     setError('');
@@ -217,6 +225,7 @@ export default function CartDrawer({
                     </label>
                     <input
                       type="date"
+                      min={today}
                       value={customer.date}
                       onChange={(e) =>
                         setCustomer((c) => ({ ...c, date: e.target.value }))

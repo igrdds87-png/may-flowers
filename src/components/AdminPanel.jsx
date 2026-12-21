@@ -1,4 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { supabase, checkIsAdmin, uploadPhoto } from '../lib/supabase';
+import { compressImage } from '../lib/image';
 import {
   ArrowLeft,
   Lock,
@@ -29,10 +31,16 @@ export default function AdminPanel({
   setSettings,
   onResetDefaults,
   onBackToStore,
+  saveState,
 }) {
   const [unlocked, setUnlocked] = useState(false);
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [signingIn, setSigningIn] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState('');
   const [activeTab, setActiveTab] = useState('produtos');
 
   const defaultCategory = categories[0] || 'Buquês';
@@ -64,6 +72,36 @@ export default function AdminPanel({
   const [whatsappInput, setWhatsappInput] = useState(settings.whatsapp);
   const [newPinInput, setNewPinInput] = useState(settings.pin);
   const [savedNotice, setSavedNotice] = useState('');
+
+  // Mantém a May logada entre uma visita e outra.
+  useEffect(() => {
+    if (!supabase) return;
+    supabase.auth.getSession().then(async ({ data }) => {
+      if (data.session && (await checkIsAdmin().catch(() => false))) setUnlocked(true);
+    });
+  }, []);
+
+  const handleLogin = async (e) => {
+    e.preventDefault();
+    setSigningIn(true);
+    setPinError('');
+    try {
+      const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+      if (error) {
+        setPinError('E-mail ou senha incorretos.');
+      } else if (await checkIsAdmin()) {
+        setUnlocked(true);
+        setPassword('');
+      } else {
+        await supabase.auth.signOut();
+        setPinError('Esta conta não tem acesso ao painel.');
+      }
+    } catch {
+      setPinError('Não foi possível entrar. Verifique a conexão.');
+    } finally {
+      setSigningIn(false);
+    }
+  };
 
   const handlePinSubmit = (e) => {
     e.preventDefault();
@@ -101,21 +139,37 @@ export default function AdminPanel({
     setShowProductForm(true);
   };
 
-  const handleImageUpload = (e) => {
-    const file = e.target.files?.[0];
+  const handleImageUpload = async (e) => {
+    const input = e.target;
+    const file = input.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setProductForm((prev) => ({ ...prev, image: reader.result }));
+    setUploading(true);
+    setUploadError('');
+    try {
+      const blob = await compressImage(file);
+      let image;
+      if (supabase) {
+        image = await uploadPhoto(blob);
+      } else {
+        image = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = reject;
+          reader.readAsDataURL(blob);
+        });
       }
-    };
-    reader.readAsDataURL(file);
+      setProductForm((prev) => ({ ...prev, image }));
+    } catch {
+      setUploadError('Não consegui enviar essa foto. Tente outra ou verifique a conexão.');
+    } finally {
+      setUploading(false);
+      input.value = '';
+    }
   };
 
   const handleSaveProduct = (e) => {
     e.preventDefault();
-    if (!productForm.name.trim() || !productForm.price) return;
+    if (uploading || !productForm.name.trim() || !productForm.price) return;
 
     const payload = {
       id: editingProduct || `prod-${Date.now()}`,
@@ -139,6 +193,8 @@ export default function AdminPanel({
   };
 
   const handleDeleteProduct = (id) => {
+    const product = products.find((p) => p.id === id);
+    if (!window.confirm(`Excluir "${product?.name}"?`)) return;
     setProducts((prev) => prev.filter((p) => p.id !== id));
   };
 
@@ -182,23 +238,27 @@ export default function AdminPanel({
       setCategoryError('Mantenha pelo menos uma categoria ativa.');
       return;
     }
+    if (products.some((p) => p.category === cat)) {
+      setCategoryError('Há produtos nessa categoria. Mude-os de categoria antes de removê-la.');
+      return;
+    }
     setCategoryError('');
     setCategories((prev) => prev.filter((c) => c !== cat));
   };
 
   const handleSaveSettings = (e) => {
     e.preventDefault();
-    const cleanPin = newPinInput.trim();
-    if (cleanPin.length < 4) {
+    const cleanPin = String(newPinInput || '').trim();
+    if (!supabase && cleanPin.length < 4) {
       setSavedNotice('O PIN deve ter pelo menos 4 dígitos.');
       return;
     }
     setSettings((prev) => ({
       ...prev,
       whatsapp: whatsappInput.replace(/\D/g, '') || prev.whatsapp,
-      pin: cleanPin,
+      ...(supabase ? {} : { pin: cleanPin }),
     }));
-    setSavedNotice('Configurações e PIN salvos com sucesso.');
+    setSavedNotice('Configurações salvas.');
     setTimeout(() => setSavedNotice(''), 3000);
   };
 
@@ -214,17 +274,30 @@ export default function AdminPanel({
               Painel May Flowers
             </h1>
             <p className="text-xs text-[#1C1C1E]/55">
-              Digite o PIN de acesso da administradora
+              Acesso da administradora
             </p>
           </div>
 
+          {supabase ? (
+          <form onSubmit={handleLogin} className="space-y-4">
+            <input type="email" required autoComplete="username" placeholder="E-mail" value={email}
+              onChange={(e) => setEmail(e.target.value)} className="w-full bg-[#FAF7F2] border border-[#1C1C1E]/15 px-4 py-3 text-base text-[#1C1C1E] focus:outline-none focus:border-[#6D1D3A]" />
+            <input type="password" required autoComplete="current-password" placeholder="Senha" value={password}
+              onChange={(e) => setPassword(e.target.value)} className="w-full bg-[#FAF7F2] border border-[#1C1C1E]/15 px-4 py-3 text-base text-[#1C1C1E] focus:outline-none focus:border-[#6D1D3A]" />
+            {pinError && <p className="text-xs text-[#6D1D3A] text-center">{pinError}</p>}
+            <button type="submit" disabled={signingIn}
+              className="w-full py-3 bg-[#6D1D3A] text-white text-[11px] uppercase tracking-[0.22em] hover:bg-[#54142B] disabled:opacity-60">
+              {signingIn ? 'Entrando...' : 'Entrar no Painel'}
+            </button>
+          </form>
+          ) : (
           <form onSubmit={handlePinSubmit} className="space-y-4">
             <input
               type="password"
               inputMode="numeric"
               value={pinInput}
               onChange={(e) => setPinInput(e.target.value)}
-              placeholder="PIN (padrão: 1234)"
+              placeholder="PIN"
               autoFocus
               className="w-full text-center tracking-[0.4em] bg-[#FAF7F2] border border-[#1C1C1E]/15 px-4 py-3 text-base text-[#1C1C1E] focus:outline-none focus:border-[#6D1D3A]"
             />
@@ -238,6 +311,7 @@ export default function AdminPanel({
               Entrar no Painel
             </button>
           </form>
+          )}
 
           <button
             type="button"
@@ -275,6 +349,7 @@ export default function AdminPanel({
           <button
             type="button"
             onClick={() => {
+              supabase?.auth.signOut();
               setUnlocked(false);
               setPinInput('');
             }}
@@ -286,6 +361,20 @@ export default function AdminPanel({
       </header>
 
       <main className="max-w-6xl mx-auto px-4 sm:px-8 pt-6 sm:pt-8 space-y-6 sm:space-y-8">
+        {!supabase && (
+          <p className="text-xs border border-[#6D1D3A]/30 bg-white p-3 text-[#6D1D3A]">
+            Modo local: as alterações aparecem somente neste aparelho. Os clientes não as veem.
+          </p>
+        )}
+        {supabase && saveState && (
+          <p role="status" className="text-xs text-[#6D1D3A]">
+            {saveState === 'saving' && 'Salvando...'}
+            {saveState === 'saved' && 'Alterações publicadas no site.'}
+            {saveState === 'error' &&
+              'NÃO foi salvo. Verifique a conexão, saia, entre de novo e repita a alteração.'}
+          </p>
+        )}
+
         {/* Tabs */}
         <div className="flex items-center gap-5 sm:gap-7 border-b border-[#1C1C1E]/10 overflow-x-auto no-scrollbar">
           {[
@@ -463,7 +552,7 @@ export default function AdminPanel({
                   <div className="sm:col-span-4">
                     <label className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 border border-[#1C1C1E]/20 bg-[#FAF7F2] text-xs uppercase tracking-[0.16em] text-[#1C1C1E] hover:border-[#6D1D3A] hover:text-[#6D1D3A] cursor-pointer transition-colors">
                       <Upload className="w-3.5 h-3.5" />
-                      Enviar Foto
+                      {uploading ? 'Enviando...' : 'Enviar Foto'}
                       <input
                         type="file"
                         accept="image/*"
@@ -473,6 +562,8 @@ export default function AdminPanel({
                     </label>
                   </div>
                 </div>
+
+                {uploadError && <p className="text-xs text-[#6D1D3A]">{uploadError}</p>}
 
                 <div>
                   <label className="block text-[11px] uppercase tracking-[0.14em] text-[#1C1C1E]/60 mb-1.5">
@@ -504,6 +595,7 @@ export default function AdminPanel({
 
                   <button
                     type="submit"
+                    disabled={uploading}
                     className="px-7 py-3 sm:py-2.5 bg-[#6D1D3A] text-white text-[11px] uppercase tracking-[0.2em] hover:bg-[#54142B] transition-colors"
                   >
                     Salvar Produto
@@ -712,7 +804,7 @@ export default function AdminPanel({
                 Configurações da Loja
               </h2>
               <p className="text-xs text-[#1C1C1E]/60 mt-0.5">
-                Configure o WhatsApp que receberá os pedidos e modifique o PIN do painel quando quiser.
+                Configure o WhatsApp que receberá os pedidos e as demais preferências.
               </p>
             </div>
 
@@ -736,6 +828,7 @@ export default function AdminPanel({
                 </p>
               </div>
 
+              {!supabase && (
               <div>
                 <label className="block text-[11px] uppercase tracking-[0.14em] text-[#1C1C1E]/60 mb-1.5">
                   PIN de Acesso do Painel (mínimo 4 dígitos)
@@ -749,6 +842,7 @@ export default function AdminPanel({
                   className="w-full bg-[#FAF7F2] border border-[#1C1C1E]/15 px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#6D1D3A]"
                 />
               </div>
+              )}
 
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2">
                 <button
@@ -768,7 +862,9 @@ export default function AdminPanel({
             <div className="pt-4 border-t border-[#1C1C1E]/10">
               <button
                 type="button"
-                onClick={onResetDefaults}
+                onClick={() => {
+                  if (window.confirm("Isso apaga as alterações do catálogo. Continuar?")) onResetDefaults();
+                }}
                 className="inline-flex items-center gap-2 text-xs text-[#1C1C1E]/55 hover:text-[#6D1D3A] transition-colors"
               >
                 <RotateCcw className="w-3.5 h-3.5" />

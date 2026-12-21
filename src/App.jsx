@@ -7,33 +7,16 @@ import ProductCard from './components/ProductCard';
 import ProductModal from './components/ProductModal';
 import CartDrawer from './components/CartDrawer';
 import AdminPanel from './components/AdminPanel';
-import {
-  INITIAL_PRODUCTS,
-  INITIAL_ADDONS,
-  INITIAL_CATEGORIES,
-  INITIAL_SETTINGS,
-  STORAGE_KEYS,
-  loadFromStorage,
-  saveToStorage,
-} from './data/initialData';
+import { STORAGE_KEYS, loadFromStorage, saveToStorage, getProductAvailability } from './data/initialData';
+import { useCatalog, DEFAULT_CATALOG } from './lib/useCatalog';
 
 export default function App() {
-  const [products, setProducts] = useState(() =>
-    loadFromStorage(STORAGE_KEYS.PRODUCTS, INITIAL_PRODUCTS)
-  );
-  const [addons, setAddons] = useState(() =>
-    loadFromStorage(STORAGE_KEYS.ADDONS, INITIAL_ADDONS)
-  );
-  const [categories, setCategories] = useState(() =>
-    loadFromStorage(STORAGE_KEYS.CATEGORIES, INITIAL_CATEGORIES)
-  );
-  const [settings, setSettings] = useState(() => {
-    const saved = loadFromStorage(STORAGE_KEYS.SETTINGS, INITIAL_SETTINGS);
-    if (saved.whatsapp === '5596999999999') {
-      return { ...saved, whatsapp: INITIAL_SETTINGS.whatsapp };
-    }
-    return saved;
-  });
+  const { catalog, status, saveState, update, reload } = useCatalog();
+  const { products, addons, categories, settings } = catalog;
+  const setProducts = (v) => update('products', v);
+  const setAddons = (v) => update('addons', v);
+  const setCategories = (v) => update('categories', v);
+  const setSettings = (v) => update('settings', v);
   const [cart, setCart] = useState(() =>
     loadFromStorage(STORAGE_KEYS.CART, [])
   );
@@ -47,11 +30,6 @@ export default function App() {
       window.location.hash === '#/admin'
   );
 
-  // Sync localStorage
-  useEffect(() => saveToStorage(STORAGE_KEYS.PRODUCTS, products), [products]);
-  useEffect(() => saveToStorage(STORAGE_KEYS.ADDONS, addons), [addons]);
-  useEffect(() => saveToStorage(STORAGE_KEYS.CATEGORIES, categories), [categories]);
-  useEffect(() => saveToStorage(STORAGE_KEYS.SETTINGS, settings), [settings]);
   useEffect(() => saveToStorage(STORAGE_KEYS.CART, cart), [cart]);
 
   // Reset activeCategory if it was removed in admin
@@ -99,9 +77,27 @@ export default function App() {
       );
   }, [products, activeCategory]);
 
+  // A sacola segue o catálogo atual: preço novo vale, item retirado sai.
+  const cartItems = useMemo(() => {
+    if (status !== 'ready') return [];
+    return cart.flatMap((item) => {
+      const product = products.find((p) => p.id === item.productId);
+      if (!product || product.status === 'Pausado' || !getProductAvailability(product).available) {
+        return [];
+      }
+      return [{
+        ...item,
+        name: product.name,
+        price: Number(product.price),
+        image: product.image,
+        addons: (item.addons || []).flatMap((a) => addons.filter((x) => x.id === a.id)),
+      }];
+    });
+  }, [cart, products, addons, status]);
+
   const cartCount = useMemo(
-    () => cart.reduce((sum, item) => sum + item.quantity, 0),
-    [cart]
+    () => cartItems.reduce((sum, item) => sum + item.quantity, 0),
+    [cartItems]
   );
 
   const handleAddToCart = ({ product, addons: chosenAddons = [], quantity = 1 }) => {
@@ -153,11 +149,33 @@ export default function App() {
   };
 
   const handleResetDefaults = () => {
-    setProducts(INITIAL_PRODUCTS);
-    setAddons(INITIAL_ADDONS);
-    setCategories(INITIAL_CATEGORIES);
-    setSettings(INITIAL_SETTINGS);
+    setProducts(DEFAULT_CATALOG.products);
+    setAddons(DEFAULT_CATALOG.addons);
+    setCategories(DEFAULT_CATALOG.categories);
+    setSettings(DEFAULT_CATALOG.settings);
   };
+
+  if (status !== 'ready') {
+    return (
+      <div className="min-h-screen bg-[#FAF7F2] text-[#1C1C1E] flex flex-col items-center justify-center gap-4 px-6 text-center">
+        <p className="font-editorial text-2xl tracking-[0.26em]">MAY FLOWERS</p>
+        {status === 'loading' ? (
+          <p className="text-xs text-[#1C1C1E]/55">Carregando a coleção...</p>
+        ) : (
+          <>
+            <p className="text-sm">Não foi possível carregar a coleção agora.</p>
+            <button
+              type="button"
+              onClick={reload}
+              className="text-xs uppercase tracking-[0.2em] text-[#6D1D3A] underline underline-offset-4"
+            >
+              Tentar novamente
+            </button>
+          </>
+        )}
+      </div>
+    );
+  }
 
   if (isAdminRoute) {
     return (
@@ -172,6 +190,7 @@ export default function App() {
         setSettings={setSettings}
         onResetDefaults={handleResetDefaults}
         onBackToStore={closeAdmin}
+        saveState={saveState}
       />
     );
   }
@@ -297,7 +316,7 @@ export default function App() {
       <CartDrawer
         isOpen={isCartOpen}
         onClose={() => setIsCartOpen(false)}
-        items={cart}
+        items={cartItems}
         onUpdateQuantity={handleUpdateCartQuantity}
         onRemoveItem={handleRemoveCartItem}
         whatsappNumber={settings.whatsapp}
