@@ -83,7 +83,7 @@ export default function ProductCard({ product, onOpenDetails, onQuickAdd }) {
             {availability.available ? (
               <>
                 <Plus className="w-3.5 h-3.5 stroke-[1.75]" />
-                Adicionar
+                {availability.tone === 'order' ? 'Encomendar' : 'Adicionar'}
               </>
             ) : (
               'Indisponível'

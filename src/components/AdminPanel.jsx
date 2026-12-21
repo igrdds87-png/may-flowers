@@ -1,21 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { supabase, checkIsAdmin, uploadPhoto } from '../lib/supabase';
 import { compressImage } from '../lib/image';
-import {
-  ArrowLeft,
-  Lock,
-  Plus,
-  Pencil,
-  Trash2,
-  Upload,
-  Star,
-  Package,
-  Sparkles,
-  Settings,
-  Tag,
-  Check,
-  RotateCcw,
-} from 'lucide-react';
 import { formatBRL } from '../utils/format';
 
 // A May entra só com usuário e senha; o Supabase exige formato de e-mail por dentro.
@@ -24,20 +9,230 @@ const toLoginEmail = (value) => {
   return user.includes('@') ? user : `${user}@mayflowers.local`;
 };
 
-const PRODUCT_STATUSES = ['Ativo', 'Pausado', 'Esgotado'];
+const INPUT = 'w-full bg-white border border-[#1C1C1E]/20 px-4 py-3.5 text-base focus:outline-none focus:border-[#6D1D3A]';
+const PRIMARY = 'w-full py-4 px-5 bg-[#6D1D3A] text-white text-sm uppercase tracking-[0.14em] disabled:opacity-40';
+const SECONDARY = 'w-full py-4 px-5 bg-white border border-[#1C1C1E]/20 text-sm uppercase tracking-[0.14em]';
+const CARD = 'bg-white border border-[#1C1C1E]/10 p-4';
+
+const money = (v) => Math.max(0, Number(String(v).replace(',', '.')) || 0);
+const newId = (p) => `${p}-${Date.now()}`;
+
+const SITUATIONS = [
+  { id: 'pronto', title: 'Tenho pronto', help: 'O cliente pode receber logo.' },
+  { id: 'encomenda', title: 'Faço sob encomenda', help: 'O cliente pede e você produz.' },
+  { id: 'esgotado', title: 'Esgotado', help: 'Aparece no site, mas não dá para pedir.' },
+  { id: 'escondido', title: 'Esconder do site', help: 'Ninguém vê. Você pode mostrar depois.' },
+];
+
+const situationOf = (p) =>
+  p.status === 'Pausado' ? 'escondido'
+    : p.status === 'Esgotado' ? 'esgotado'
+    : Number(p.stock) > 0 ? 'pronto' : 'encomenda';
+
+const fromSituation = (situation, stock) => ({
+  status: situation === 'escondido' ? 'Pausado' : situation === 'esgotado' ? 'Esgotado' : 'Ativo',
+  stock: situation === 'pronto' ? Math.max(1, parseInt(stock, 10) || 1) : 0,
+});
+
+function Field({ label, help, children }) {
+  return (
+    <label className="block space-y-1.5">
+      <span className="block text-base font-medium">{label}</span>
+      {help && <span className="block text-sm text-[#1C1C1E]/60">{help}</span>}
+      {children}
+    </label>
+  );
+}
+
+function ProductWizard({ product, categories, onSave, onCancel }) {
+  const [step, setStep] = useState(0);
+  const [form, setForm] = useState(() => ({
+    name: product?.name || '',
+    description: product?.description || '',
+    price: product ? String(product.price) : '',
+    category: product?.category || categories[0],
+    image: product?.image || '',
+    featured: Boolean(product?.featured),
+    situation: product ? situationOf(product) : 'pronto',
+    stock: product?.stock > 0 ? String(product.stock) : '1',
+  }));
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState('');
+  const set = (patch) => setForm((f) => ({ ...f, ...patch }));
+  const steps = ['Foto', 'Nome e descrição', 'Preço', 'Conferir'];
+  const ok = [Boolean(form.image), Boolean(form.name.trim()), money(form.price) > 0, true];
+
+  const handlePhoto = async (e) => {
+    const input = e.target;
+    const file = input.files?.[0];
+    if (!file) return;
+    setUploading(true);
+    setError('');
+    try {
+      const blob = await compressImage(file);
+      const image = supabase
+        ? await uploadPhoto(blob)
+        : await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result);
+            reader.onerror = reject;
+            reader.readAsDataURL(blob);
+          });
+      set({ image });
+    } catch {
+      setError('Não consegui enviar essa foto. Tente outra ou veja se está com internet.');
+    } finally {
+      setUploading(false);
+      input.value = '';
+    }
+  };
+
+  const save = () => {
+    const { situation, stock, ...rest } = form;
+    onSave({
+      ...rest,
+      ...fromSituation(situation, stock),
+      id: product?.id || newId('prod'),
+      name: form.name.trim(),
+      description: form.description.trim(),
+      price: money(form.price),
+    });
+  };
+
+  return (
+    <div className="space-y-5">
+      <div>
+        <p className="text-sm text-[#6D1D3A]">Passo {step + 1} de {steps.length}</p>
+        <h2 className="font-editorial text-3xl">{steps[step]}</h2>
+        <div className="flex gap-1.5 mt-3">
+          {steps.map((s, i) => (
+            <span key={s} className={`h-1.5 flex-1 ${i <= step ? 'bg-[#6D1D3A]' : 'bg-[#1C1C1E]/10'}`} />
+          ))}
+        </div>
+      </div>
+
+      {step === 0 && (
+        <div className="space-y-4">
+          <p className="text-base">Tire a foto perto de uma janela, com fundo liso.</p>
+          {form.image && <img src={form.image} alt="Foto escolhida" className="w-full max-w-xs mx-auto aspect-[4/5] object-cover" />}
+          <label className={`${form.image ? SECONDARY : PRIMARY} block text-center cursor-pointer`}>
+            {uploading ? 'Enviando a foto...' : form.image ? 'Trocar a foto' : 'Escolher foto do celular'}
+            <input type="file" accept="image/*" className="sr-only" disabled={uploading} onChange={handlePhoto} />
+          </label>
+          {error && <p className="text-sm text-[#6D1D3A]">{error}</p>}
+        </div>
+      )}
+
+      {step === 1 && (
+        <div className="space-y-5">
+          <Field label="Nome do produto">
+            <input className={INPUT} value={form.name} placeholder="Ex: Buquê de Rosas" onChange={(e) => set({ name: e.target.value })} />
+          </Field>
+          <Field label="Descrição" help="Conte o que vem junto, as cores e o tamanho.">
+            <textarea rows={4} className={INPUT} value={form.description} onChange={(e) => set({ description: e.target.value })} />
+          </Field>
+          <Field label="Categoria">
+            <select className={INPUT} value={form.category} onChange={(e) => set({ category: e.target.value })}>
+              {categories.map((c) => <option key={c}>{c}</option>)}
+            </select>
+          </Field>
+        </div>
+      )}
+
+      {step === 2 && (
+        <div className="space-y-5">
+          <Field label="Preço em reais" help="Só o número. Ex: 85 ou 85,50">
+            <input className={INPUT} inputMode="decimal" value={form.price} placeholder="0,00" onChange={(e) => set({ price: e.target.value })} />
+          </Field>
+          <div className="space-y-2">
+            <p className="text-base font-medium">Como está este produto?</p>
+            {SITUATIONS.map((s) => (
+              <button key={s.id} type="button" aria-pressed={form.situation === s.id} onClick={() => set({ situation: s.id })}
+                className={`w-full text-left p-4 border-2 bg-white ${form.situation === s.id ? 'border-[#6D1D3A]' : 'border-[#1C1C1E]/10'}`}>
+                <span className="block text-base font-medium">{form.situation === s.id ? '✓ ' : ''}{s.title}</span>
+                <span className="block text-sm text-[#1C1C1E]/60">{s.help}</span>
+              </button>
+            ))}
+          </div>
+          {form.situation === 'pronto' && (
+            <Field label="Quantos você tem prontos?">
+              <input className={INPUT} inputMode="numeric" value={form.stock} onChange={(e) => set({ stock: e.target.value })} />
+            </Field>
+          )}
+        </div>
+      )}
+
+      {step === 3 && (
+        <div className={`${CARD} space-y-3`}>
+          <img src={form.image} alt="" className="w-full max-w-xs mx-auto aspect-[4/5] object-cover" />
+          <p className="font-editorial text-2xl">{form.name}</p>
+          <p className="text-lg text-[#6D1D3A]">{formatBRL(money(form.price))}</p>
+          <p className="text-sm">{form.category} • {SITUATIONS.find((s) => s.id === form.situation).title}</p>
+          <p className="text-sm text-[#1C1C1E]/70">{form.description}</p>
+          <label className="flex items-center gap-3 text-base pt-2">
+            <input type="checkbox" className="w-5 h-5 accent-[#6D1D3A]" checked={form.featured} onChange={(e) => set({ featured: e.target.checked })} />
+            Marcar como destaque
+          </label>
+        </div>
+      )}
+
+      <div className="space-y-2">
+        {step < 3 ? (
+          <button type="button" className={PRIMARY} disabled={!ok[step] || uploading} onClick={() => setStep(step + 1)}>Continuar</button>
+        ) : (
+          <button type="button" className={PRIMARY} onClick={save}>Publicar no site</button>
+        )}
+        {product && step < 3 && ok.every(Boolean) && (
+          <button type="button" className={SECONDARY} disabled={uploading} onClick={save}>Salvar agora</button>
+        )}
+        <button type="button" className={SECONDARY} onClick={step === 0 ? onCancel : () => setStep(step - 1)}>
+          {step === 0 ? 'Cancelar' : 'Voltar um passo'}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// Lista simples de "nome + valor", usada no frete e nos extras.
+function PriceList({ items, onChange, nameLabel, valueLabel, addLabel, prefix }) {
+  const [name, setName] = useState('');
+  const [value, setValue] = useState('');
+  const [editing, setEditing] = useState(null);
+  const reset = () => { setName(''); setValue(''); setEditing(null); };
+  const submit = (e) => {
+    e.preventDefault();
+    if (!name.trim() || value === '') return;
+    const item = { id: editing || newId(prefix), name: name.trim(), price: money(value) };
+    onChange(editing ? items.map((i) => (i.id === editing ? item : i)) : [...items, item]);
+    reset();
+  };
+  return (
+    <div className="space-y-4">
+      <form onSubmit={submit} className={`${CARD} space-y-4`}>
+        <Field label={nameLabel}><input required className={INPUT} value={name} onChange={(e) => setName(e.target.value)} /></Field>
+        <Field label={valueLabel}><input required className={INPUT} inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} /></Field>
+        <button type="submit" className={PRIMARY}>{editing ? 'Salvar mudança' : addLabel}</button>
+        {editing && <button type="button" className={SECONDARY} onClick={reset}>Cancelar</button>}
+      </form>
+      {items.map((i) => (
+        <div key={i.id} className={`${CARD} flex items-center gap-3`}>
+          <div className="flex-1">
+            <p className="text-base font-medium">{i.name}</p>
+            <p className="text-sm text-[#6D1D3A]">{formatBRL(i.price)}</p>
+          </div>
+          <button type="button" className="px-3 py-2 border border-[#1C1C1E]/20 text-sm"
+            onClick={() => { setEditing(i.id); setName(i.name); setValue(String(i.price)); window.scrollTo(0, 0); }}>Mudar</button>
+          <button type="button" className="px-3 py-2 border border-[#1C1C1E]/20 text-sm text-[#6D1D3A]"
+            onClick={() => window.confirm(`Apagar "${i.name}"?`) && onChange(items.filter((x) => x.id !== i.id))}>Apagar</button>
+        </div>
+      ))}
+    </div>
+  );
+}
 
 export default function AdminPanel({
-  products,
-  setProducts,
-  addons,
-  setAddons,
-  categories,
-  setCategories,
-  settings,
-  setSettings,
-  onResetDefaults,
-  onBackToStore,
-  saveState,
+  products, setProducts, addons, setAddons, categories, setCategories,
+  settings, setSettings, onBackToStore, saveState,
 }) {
   const [unlocked, setUnlocked] = useState(false);
   const [pinInput, setPinInput] = useState('');
@@ -45,42 +240,14 @@ export default function AdminPanel({
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [signingIn, setSigningIn] = useState(false);
-  const [uploading, setUploading] = useState(false);
-  const [uploadError, setUploadError] = useState('');
+  const [screen, setScreen] = useState('inicio');
+  const [editing, setEditing] = useState(null);
+  const [category, setCategory] = useState('');
+  const [notice, setNotice] = useState('');
+  const [whatsapp, setWhatsapp] = useState(settings.whatsapp);
+  const [leadTime, setLeadTime] = useState(settings.leadTime || '');
   const [nextPassword, setNextPassword] = useState('');
   const [repeatPassword, setRepeatPassword] = useState('');
-  const [passwordNotice, setPasswordNotice] = useState('');
-  const [activeTab, setActiveTab] = useState('produtos');
-
-  const defaultCategory = categories[0] || 'Buquês';
-
-  // Product form state
-  const [editingProduct, setEditingProduct] = useState(null);
-  const [productForm, setProductForm] = useState({
-    id: '',
-    name: '',
-    price: '',
-    category: defaultCategory,
-    description: '',
-    stock: 1,
-    status: 'Ativo',
-    featured: false,
-    image: '',
-  });
-  const [showProductForm, setShowProductForm] = useState(false);
-
-  // Addon form state
-  const [addonName, setAddonName] = useState('');
-  const [addonPrice, setAddonPrice] = useState('');
-
-  // Category form state
-  const [newCategoryName, setNewCategoryName] = useState('');
-  const [categoryError, setCategoryError] = useState('');
-
-  // Settings form state
-  const [whatsappInput, setWhatsappInput] = useState(settings.whatsapp);
-  const [newPinInput, setNewPinInput] = useState(settings.pin);
-  const [savedNotice, setSavedNotice] = useState('');
 
   // Mantém a May logada entre uma visita e outra.
   useEffect(() => {
@@ -112,810 +279,197 @@ export default function AdminPanel({
     }
   };
 
-  const handleChangePassword = async (e) => {
-    e.preventDefault();
-    if (nextPassword.length < 8) {
-      setPasswordNotice('A nova senha precisa ter pelo menos 8 caracteres.');
-      return;
-    }
-    if (nextPassword !== repeatPassword) {
-      setPasswordNotice('As duas senhas não são iguais.');
-      return;
-    }
-    setPasswordNotice('Salvando...');
-    const { error } = await supabase.auth.updateUser({ password: nextPassword });
-    if (error) {
-      setPasswordNotice('Não foi possível trocar. Saia, entre de novo e tente outra vez.');
-      return;
-    }
-    setNextPassword('');
-    setRepeatPassword('');
-    setPasswordNotice('Senha alterada.');
-  };
+  const go = (next) => { setScreen(next); setNotice(''); window.scrollTo(0, 0); };
 
   const handlePinSubmit = (e) => {
     e.preventDefault();
-    if (pinInput.trim() === String(settings.pin)) {
-      setUnlocked(true);
-      setPinError('');
-    } else {
-      setPinError('PIN incorreto. Tente novamente.');
-    }
+    if (pinInput.trim() === String(settings.pin)) setUnlocked(true);
+    else setPinError('PIN incorreto.');
   };
 
-  const openNewProduct = () => {
-    setEditingProduct(null);
-    setProductForm({
-      id: '',
-      name: '',
-      price: '',
-      category: categories[0] || 'Buquês',
-      description: '',
-      stock: 1,
-      status: 'Ativo',
-      featured: false,
-      image: '',
-    });
-    setShowProductForm(true);
-  };
-
-  const openEditProduct = (product) => {
-    setEditingProduct(product.id);
-    setProductForm({
-      ...product,
-      price: String(product.price),
-      stock: String(product.stock),
-    });
-    setShowProductForm(true);
-  };
-
-  const handleImageUpload = async (e) => {
-    const input = e.target;
-    const file = input.files?.[0];
-    if (!file) return;
-    setUploading(true);
-    setUploadError('');
-    try {
-      const blob = await compressImage(file);
-      let image;
-      if (supabase) {
-        image = await uploadPhoto(blob);
-      } else {
-        image = await new Promise((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = () => resolve(reader.result);
-          reader.onerror = reject;
-          reader.readAsDataURL(blob);
-        });
-      }
-      setProductForm((prev) => ({ ...prev, image }));
-    } catch {
-      setUploadError('Não consegui enviar essa foto. Tente outra ou verifique a conexão.');
-    } finally {
-      setUploading(false);
-      input.value = '';
-    }
-  };
-
-  const handleSaveProduct = (e) => {
+  const changePassword = async (e) => {
     e.preventDefault();
-    if (uploading || !productForm.name.trim() || !productForm.price) return;
-
-    const payload = {
-      id: editingProduct || `prod-${Date.now()}`,
-      name: productForm.name.trim(),
-      price: Math.max(0, Number(productForm.price) || 0),
-      category: productForm.category || defaultCategory,
-      description: productForm.description.trim(),
-      stock: Math.max(0, parseInt(productForm.stock, 10) || 0),
-      status: productForm.status,
-      featured: Boolean(productForm.featured),
-      image: productForm.image.trim() || './images/buque-lirios.jpg',
-    };
-
-    if (editingProduct) {
-      setProducts((prev) => prev.map((p) => (p.id === editingProduct ? payload : p)));
-    } else {
-      setProducts((prev) => [payload, ...prev]);
-    }
-    setShowProductForm(false);
-    setEditingProduct(null);
-  };
-
-  const handleDeleteProduct = (id) => {
-    const product = products.find((p) => p.id === id);
-    if (!window.confirm(`Excluir "${product?.name}"?`)) return;
-    setProducts((prev) => prev.filter((p) => p.id !== id));
-  };
-
-  const handleAddAddon = (e) => {
-    e.preventDefault();
-    if (!addonName.trim() || addonPrice === '') return;
-    setAddons((prev) => [
-      ...prev,
-      {
-        id: `addon-${Date.now()}`,
-        name: addonName.trim(),
-        price: Math.max(0, Number(addonPrice) || 0),
-      },
-    ]);
-    setAddonName('');
-    setAddonPrice('');
-  };
-
-  const handleDeleteAddon = (id) => {
-    setAddons((prev) => prev.filter((a) => a.id !== id));
-  };
-
-  const handleAddCategory = (e) => {
-    e.preventDefault();
-    const cleaned = newCategoryName.trim();
-    if (!cleaned) return;
-    if (
-      cleaned.toLowerCase() === 'todos' ||
-      categories.some((c) => c.toLowerCase() === cleaned.toLowerCase())
-    ) {
-      setCategoryError('Essa categoria já existe.');
-      return;
-    }
-    setCategories((prev) => [...prev, cleaned]);
-    setNewCategoryName('');
-    setCategoryError('');
-  };
-
-  const handleDeleteCategory = (cat) => {
-    if (categories.length <= 1) {
-      setCategoryError('Mantenha pelo menos uma categoria ativa.');
-      return;
-    }
-    if (products.some((p) => p.category === cat)) {
-      setCategoryError('Há produtos nessa categoria. Mude-os de categoria antes de removê-la.');
-      return;
-    }
-    setCategoryError('');
-    setCategories((prev) => prev.filter((c) => c !== cat));
-  };
-
-  const handleSaveSettings = (e) => {
-    e.preventDefault();
-    const cleanPin = String(newPinInput || '').trim();
-    if (!supabase && cleanPin.length < 4) {
-      setSavedNotice('O PIN deve ter pelo menos 4 dígitos.');
-      return;
-    }
-    setSettings((prev) => ({
-      ...prev,
-      whatsapp: whatsappInput.replace(/\D/g, '') || prev.whatsapp,
-      ...(supabase ? {} : { pin: cleanPin }),
-    }));
-    setSavedNotice('Configurações salvas.');
-    setTimeout(() => setSavedNotice(''), 3000);
+    if (nextPassword.length < 8) return setNotice('A nova senha precisa ter pelo menos 8 letras ou números.');
+    if (nextPassword !== repeatPassword) return setNotice('As duas senhas não são iguais.');
+    const { error } = await supabase.auth.updateUser({ password: nextPassword });
+    if (error) return setNotice('Não foi possível trocar. Saia, entre de novo e tente outra vez.');
+    setNextPassword('');
+    setRepeatPassword('');
+    setNotice('Senha alterada.');
   };
 
   if (!unlocked) {
     return (
-      <div className="min-h-screen bg-[#FAF7F2] flex flex-col items-center justify-center px-5 py-12 relative z-10">
-        <div className="w-full max-w-sm bg-white p-8 sm:p-10 border border-[#1C1C1E]/10 space-y-6">
-          <div className="text-center space-y-2">
-            <div className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-[#FAF7F2] text-[#6D1D3A] mx-auto">
-              <Lock className="w-4 h-4 stroke-[1.5]" />
-            </div>
-            <h1 className="font-editorial text-3xl text-[#1C1C1E]">
-              Painel May Flowers
-            </h1>
-            <p className="text-xs text-[#1C1C1E]/55">
-              Acesso da administradora
-            </p>
-          </div>
-
+      <div className="min-h-screen bg-[#FAF7F2] flex flex-col items-center justify-center px-5 py-10">
+        <div className="w-full max-w-sm bg-white border border-[#1C1C1E]/10 p-7 space-y-5">
+          <h1 className="font-editorial text-3xl text-center">Painel May Flowers</h1>
           {supabase ? (
-          <form onSubmit={handleLogin} className="space-y-4">
-            <input type="text" required autoComplete="username" autoCapitalize="none" autoCorrect="off" placeholder="Usuário" value={email}
-              onChange={(e) => setEmail(e.target.value)} className="w-full bg-[#FAF7F2] border border-[#1C1C1E]/15 px-4 py-3 text-base text-[#1C1C1E] focus:outline-none focus:border-[#6D1D3A]" />
-            <input type="password" required autoComplete="current-password" placeholder="Senha" value={password}
-              onChange={(e) => setPassword(e.target.value)} className="w-full bg-[#FAF7F2] border border-[#1C1C1E]/15 px-4 py-3 text-base text-[#1C1C1E] focus:outline-none focus:border-[#6D1D3A]" />
-            {pinError && <p className="text-xs text-[#6D1D3A] text-center">{pinError}</p>}
-            <button type="submit" disabled={signingIn}
-              className="w-full py-3 bg-[#6D1D3A] text-white text-[11px] uppercase tracking-[0.22em] hover:bg-[#54142B] disabled:opacity-60">
-              {signingIn ? 'Entrando...' : 'Entrar no Painel'}
-            </button>
-          </form>
+            <form onSubmit={handleLogin} className="space-y-4">
+              <input required className={INPUT} placeholder="Usuário" autoComplete="username" autoCapitalize="none" autoCorrect="off" value={email} onChange={(e) => setEmail(e.target.value)} />
+              <input required type="password" className={INPUT} placeholder="Senha" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+              <button type="submit" className={PRIMARY} disabled={signingIn}>{signingIn ? 'Entrando...' : 'Entrar no Painel'}</button>
+            </form>
           ) : (
-          <form onSubmit={handlePinSubmit} className="space-y-4">
-            <input
-              type="password"
-              inputMode="numeric"
-              value={pinInput}
-              onChange={(e) => setPinInput(e.target.value)}
-              placeholder="PIN"
-              autoFocus
-              className="w-full text-center tracking-[0.4em] bg-[#FAF7F2] border border-[#1C1C1E]/15 px-4 py-3 text-base text-[#1C1C1E] focus:outline-none focus:border-[#6D1D3A]"
-            />
-            {pinError && (
-              <p className="text-xs text-[#6D1D3A] text-center">{pinError}</p>
-            )}
-            <button
-              type="submit"
-              className="w-full py-3 bg-[#6D1D3A] text-white text-[11px] uppercase tracking-[0.22em] hover:bg-[#54142B] transition-colors"
-            >
-              Entrar no Painel
-            </button>
-          </form>
+            <form onSubmit={handlePinSubmit} className="space-y-4">
+              <input type="password" className={INPUT} placeholder="PIN" value={pinInput} onChange={(e) => setPinInput(e.target.value)} />
+              <button type="submit" className={PRIMARY}>Entrar no Painel</button>
+            </form>
           )}
-
-          <button
-            type="button"
-            onClick={onBackToStore}
-            className="w-full inline-flex items-center justify-center gap-2 text-[11px] uppercase tracking-[0.18em] text-[#1C1C1E]/55 hover:text-[#6D1D3A] transition-colors pt-2"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            Voltar para a Loja
-          </button>
+          {pinError && <p className="text-sm text-[#6D1D3A] text-center">{pinError}</p>}
+          <button type="button" className={SECONDARY} onClick={onBackToStore}>Voltar para a loja</button>
         </div>
       </div>
     );
   }
 
-  return (
-    <div className="min-h-screen bg-[#FAF7F2] relative z-10 pb-16">
-      {/* Admin Top Bar */}
-      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-[#1C1C1E]/10">
-        <div className="max-w-6xl mx-auto px-4 sm:px-8 h-14 sm:h-16 flex items-center justify-between">
-          <div className="flex items-center gap-3 sm:gap-4">
-            <button
-              type="button"
-              onClick={onBackToStore}
-              className="inline-flex items-center gap-1.5 text-[11px] uppercase tracking-[0.16em] text-[#1C1C1E]/65 hover:text-[#6D1D3A] transition-colors"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              Vitrine
-            </button>
-            <span className="text-[#1C1C1E]/20">|</span>
-            <span className="font-editorial text-lg sm:text-xl tracking-[0.14em] text-[#1C1C1E]">
-              ADMIN MAY FLOWERS
-            </span>
-          </div>
+  const zones = settings.delivery || [];
+  const MENU = [
+    ['novo', '➕ Colocar um produto novo', 'Foto, nome e preço, um passo de cada vez'],
+    ['produtos', '💐 Mudar meus produtos', `Preço, foto, descrição ou esgotado (${products.length})`],
+    ['frete', '🛵 Preço da entrega', zones.length ? `${zones.length} bairros cadastrados` : 'Nenhum bairro cadastrado ainda'],
+    ['extras', '🎁 Extras', 'Chocolate, pelúcia, cartão'],
+    ['categorias', '🗂️ Categorias', 'Os nomes do menu do site'],
+    ['loja', '⚙️ WhatsApp, prazo e senha', 'Dados da loja'],
+  ];
 
-          <button
-            type="button"
-            onClick={() => {
-              supabase?.auth.signOut();
-              setUnlocked(false);
-              setPinInput('');
-            }}
-            className="text-[11px] uppercase tracking-[0.18em] text-[#1C1C1E]/55 hover:text-[#6D1D3A]"
-          >
-            Sair
+  return (
+    <div className="min-h-screen bg-[#FAF7F2] pb-16">
+      <header className="sticky top-0 z-30 bg-white border-b border-[#1C1C1E]/10">
+        <div className="max-w-xl mx-auto px-4 h-14 flex items-center justify-between">
+          <button type="button" className="text-base" onClick={() => (screen === 'inicio' ? onBackToStore() : go('inicio'))}>
+            {screen === 'inicio' ? '← Ver o site' : '← Início'}
           </button>
+          <button type="button" className="text-sm text-[#1C1C1E]/60"
+            onClick={() => { supabase?.auth.signOut(); setUnlocked(false); setPinInput(''); }}>Sair</button>
         </div>
+        {saveState && (
+          <p role="status" className={`text-center text-sm py-2 ${saveState === 'error' ? 'bg-[#6D1D3A] text-white' : 'bg-[#FAF7F2]'}`}>
+            {saveState === 'saving' && 'Salvando...'}
+            {saveState === 'saved' && '✓ Salvo. Já está no site.'}
+            {saveState === 'error' && 'NÃO salvou. Veja a internet, saia, entre de novo e repita.'}
+          </p>
+        )}
       </header>
 
-      <main className="max-w-6xl mx-auto px-4 sm:px-8 pt-6 sm:pt-8 space-y-6 sm:space-y-8">
-        {!supabase && (
-          <p className="text-xs border border-[#6D1D3A]/30 bg-white p-3 text-[#6D1D3A]">
-            Modo local: as alterações aparecem somente neste aparelho. Os clientes não as veem.
-          </p>
-        )}
-        {supabase && saveState && (
-          <p role="status" className="text-xs text-[#6D1D3A]">
-            {saveState === 'saving' && 'Salvando...'}
-            {saveState === 'saved' && 'Alterações publicadas no site.'}
-            {saveState === 'error' &&
-              'NÃO foi salvo. Verifique a conexão, saia, entre de novo e repita a alteração.'}
-          </p>
-        )}
+      <main className="max-w-xl mx-auto px-4 pt-6 space-y-5">
+        {!supabase && <p className="text-sm text-[#6D1D3A]">Modo local: as mudanças só aparecem neste aparelho.</p>}
 
-        {/* Tabs */}
-        <div className="flex items-center gap-5 sm:gap-7 border-b border-[#1C1C1E]/10 overflow-x-auto no-scrollbar">
-          {[
-            { id: 'produtos', label: 'Produtos', icon: Package },
-            { id: 'categorias', label: 'Categorias', icon: Tag },
-            { id: 'adicionais', label: 'Adicionais', icon: Sparkles },
-            { id: 'config', label: 'Configurações', icon: Settings },
-          ].map((tab) => {
-            const Icon = tab.icon;
-            const active = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setActiveTab(tab.id)}
-                className={`inline-flex items-center gap-2 pb-3 text-[11px] sm:text-xs uppercase tracking-[0.18em] border-b-2 transition-colors whitespace-nowrap ${
-                  active
-                    ? 'border-[#6D1D3A] text-[#6D1D3A] font-medium'
-                    : 'border-transparent text-[#1C1C1E]/55 hover:text-[#1C1C1E]'
-                }`}
-              >
-                <Icon className="w-3.5 h-3.5 stroke-[1.5]" />
-                {tab.label}
+        {screen === 'inicio' && (
+          <>
+            <h1 className="font-editorial text-3xl">O que você quer fazer?</h1>
+            {MENU.map(([id, title, help]) => (
+              <button key={id} type="button" className={`${CARD} w-full text-left`} onClick={() => { setEditing(null); go(id); }}>
+                <span className="block text-lg font-medium">{title}</span>
+                <span className="block text-sm text-[#1C1C1E]/60">{help}</span>
               </button>
-            );
-          })}
-        </div>
+            ))}
+          </>
+        )}
 
-        {/* TAB: PRODUTOS */}
-        {activeTab === 'produtos' && (
-          <section className="space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div>
-                <h2 className="font-editorial text-2xl sm:text-3xl text-[#1C1C1E]">
-                  Catálogo de Produtos
-                </h2>
-                <p className="text-xs text-[#1C1C1E]/60 mt-0.5">
-                  {products.length} produtos cadastrados • alterações salvas automaticamente
-                </p>
+        {screen === 'novo' && (
+          <ProductWizard
+            key={editing?.id || 'novo'}
+            product={editing}
+            categories={categories}
+            onCancel={() => go(editing ? 'produtos' : 'inicio')}
+            onSave={(saved) => {
+              setProducts((prev) => editing ? prev.map((p) => (p.id === saved.id ? saved : p)) : [saved, ...prev]);
+              go('produtos');
+            }}
+          />
+        )}
+
+        {screen === 'produtos' && (
+          <>
+            <h1 className="font-editorial text-3xl">Meus produtos</h1>
+            {products.map((p) => (
+              <div key={p.id} className={`${CARD} space-y-3`}>
+                <div className="flex gap-3">
+                  <img src={p.image} alt="" className="w-20 h-24 object-cover" />
+                  <div>
+                    <p className="text-lg font-medium">{p.name}</p>
+                    <p className="text-base text-[#6D1D3A]">{formatBRL(p.price)}</p>
+                    <p className="text-sm text-[#1C1C1E]/60">{SITUATIONS.find((s) => s.id === situationOf(p)).title}</p>
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <button type="button" className={SECONDARY} onClick={() => { setEditing(p); go('novo'); }}>Mudar</button>
+                  <button type="button" className={`${SECONDARY} text-[#6D1D3A]`}
+                    onClick={() => window.confirm(`Apagar "${p.name}"? Não dá para desfazer.`) && setProducts((prev) => prev.filter((x) => x.id !== p.id))}>Apagar</button>
+                </div>
               </div>
-              <button
-                type="button"
-                onClick={openNewProduct}
-                className="inline-flex items-center justify-center gap-2 px-5 py-3 sm:py-2.5 bg-[#6D1D3A] text-white text-[11px] uppercase tracking-[0.2em] hover:bg-[#54142B] transition-colors"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                Novo Produto
-              </button>
-            </div>
-
-            {showProductForm && (
-              <form
-                onSubmit={handleSaveProduct}
-                className="bg-white border border-[#1C1C1E]/10 p-5 sm:p-8 space-y-5"
-              >
-                <div className="flex items-center justify-between">
-                  <h3 className="font-editorial text-2xl text-[#1C1C1E]">
-                    {editingProduct ? 'Editar Produto' : 'Cadastrar Produto'}
-                  </h3>
-                  <button
-                    type="button"
-                    onClick={() => setShowProductForm(false)}
-                    className="text-xs uppercase tracking-[0.16em] text-[#1C1C1E]/50 hover:text-[#1C1C1E]"
-                  >
-                    Cancelar
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-[11px] uppercase tracking-[0.14em] text-[#1C1C1E]/60 mb-1.5">
-                      Nome do Produto *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={productForm.name}
-                      onChange={(e) =>
-                        setProductForm((p) => ({ ...p, name: e.target.value }))
-                      }
-                      placeholder="Ex: Buquê de Rosas Eternas"
-                      className="w-full bg-[#FAF7F2] border border-[#1C1C1E]/15 px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#6D1D3A]"
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-[11px] uppercase tracking-[0.14em] text-[#1C1C1E]/60 mb-1.5">
-                        Preço (R$) *
-                      </label>
-                      <input
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        required
-                        value={productForm.price}
-                        onChange={(e) =>
-                          setProductForm((p) => ({ ...p, price: e.target.value }))
-                        }
-                        placeholder="85.00"
-                        className="w-full bg-[#FAF7F2] border border-[#1C1C1E]/15 px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#6D1D3A]"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] uppercase tracking-[0.14em] text-[#1C1C1E]/60 mb-1.5">
-                        Estoque (0 = Encomenda)
-                      </label>
-                      <input
-                        type="number"
-                        min="0"
-                        value={productForm.stock}
-                        onChange={(e) =>
-                          setProductForm((p) => ({ ...p, stock: e.target.value }))
-                        }
-                        className="w-full bg-[#FAF7F2] border border-[#1C1C1E]/15 px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#6D1D3A]"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] uppercase tracking-[0.14em] text-[#1C1C1E]/60 mb-1.5">
-                      Categoria
-                    </label>
-                    <select
-                      value={productForm.category}
-                      onChange={(e) =>
-                        setProductForm((p) => ({ ...p, category: e.target.value }))
-                      }
-                      className="w-full bg-[#FAF7F2] border border-[#1C1C1E]/15 px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#6D1D3A]"
-                    >
-                      {categories.map((c) => (
-                        <option key={c} value={c}>
-                          {c}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] uppercase tracking-[0.14em] text-[#1C1C1E]/60 mb-1.5">
-                      Status
-                    </label>
-                    <select
-                      value={productForm.status}
-                      onChange={(e) =>
-                        setProductForm((p) => ({ ...p, status: e.target.value }))
-                      }
-                      className="w-full bg-[#FAF7F2] border border-[#1C1C1E]/15 px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#6D1D3A]"
-                    >
-                      {PRODUCT_STATUSES.map((s) => (
-                        <option key={s} value={s}>
-                          {s}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-
-                {/* Image URL or Upload */}
-                <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-end">
-                  <div className="sm:col-span-8">
-                    <label className="block text-[11px] uppercase tracking-[0.14em] text-[#1C1C1E]/60 mb-1.5">
-                      URL da Foto ou Upload do Celular
-                    </label>
-                    <input
-                      type="text"
-                      value={productForm.image}
-                      onChange={(e) =>
-                        setProductForm((p) => ({ ...p, image: e.target.value }))
-                      }
-                      placeholder="https://... ou ./images/buque-lirios.jpg"
-                      className="w-full bg-[#FAF7F2] border border-[#1C1C1E]/15 px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#6D1D3A]"
-                    />
-                  </div>
-                  <div className="sm:col-span-4">
-                    <label className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 border border-[#1C1C1E]/20 bg-[#FAF7F2] text-xs uppercase tracking-[0.16em] text-[#1C1C1E] hover:border-[#6D1D3A] hover:text-[#6D1D3A] cursor-pointer transition-colors">
-                      <Upload className="w-3.5 h-3.5" />
-                      {uploading ? 'Enviando...' : 'Enviar Foto'}
-                      <input
-                        type="file"
-                        accept="image/*"
-                        onChange={handleImageUpload}
-                        className="sr-only"
-                      />
-                    </label>
-                  </div>
-                </div>
-
-                {uploadError && <p className="text-xs text-[#6D1D3A]">{uploadError}</p>}
-
-                <div>
-                  <label className="block text-[11px] uppercase tracking-[0.14em] text-[#1C1C1E]/60 mb-1.5">
-                    Descrição
-                  </label>
-                  <textarea
-                    rows={3}
-                    value={productForm.description}
-                    onChange={(e) =>
-                      setProductForm((p) => ({ ...p, description: e.target.value }))
-                    }
-                    placeholder="Descreva os detalhes do arranjo..."
-                    className="w-full bg-[#FAF7F2] border border-[#1C1C1E]/15 px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#6D1D3A]"
-                  />
-                </div>
-
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-2">
-                  <label className="inline-flex items-center gap-2.5 cursor-pointer text-sm text-[#1C1C1E]">
-                    <input
-                      type="checkbox"
-                      checked={productForm.featured}
-                      onChange={(e) =>
-                        setProductForm((p) => ({ ...p, featured: e.target.checked }))
-                      }
-                      className="accent-[#6D1D3A] w-4 h-4"
-                    />
-                    Marcar como Destaque na Vitrine
-                  </label>
-
-                  <button
-                    type="submit"
-                    disabled={uploading}
-                    className="px-7 py-3 sm:py-2.5 bg-[#6D1D3A] text-white text-[11px] uppercase tracking-[0.2em] hover:bg-[#54142B] transition-colors"
-                  >
-                    Salvar Produto
-                  </button>
-                </div>
-              </form>
-            )}
-
-            {/* Products List */}
-            <div className="bg-white border border-[#1C1C1E]/10 divide-y divide-[#1C1C1E]/8">
-              {products.map((product) => (
-                <div
-                  key={product.id}
-                  className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-                >
-                  <div className="flex items-center gap-3.5 sm:gap-4">
-                    <img
-                      src={product.image}
-                      alt={product.name}
-                      className="w-14 h-16 object-cover bg-[#FAF7F2] shrink-0"
-                    />
-                    <div>
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <h3 className="font-editorial text-xl text-[#1C1C1E]">
-                          {product.name}
-                        </h3>
-                        {product.featured && (
-                          <Star className="w-3.5 h-3.5 text-[#C5A059] fill-[#C5A059]" />
-                        )}
-                      </div>
-                      <p className="text-xs text-[#1C1C1E]/60 mt-0.5">
-                        {product.category} • {formatBRL(product.price)} • Estoque:{' '}
-                        {product.stock} •{' '}
-                        <span
-                          className={
-                            product.status === 'Ativo'
-                              ? 'text-[#6D1D3A] font-medium'
-                              : 'text-[#1C1C1E]/45'
-                          }
-                        >
-                          {product.status}
-                        </span>
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2 self-end sm:self-center">
-                    <button
-                      type="button"
-                      onClick={() => openEditProduct(product)}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 sm:py-1.5 border border-[#1C1C1E]/15 text-[11px] uppercase tracking-[0.14em] text-[#1C1C1E] hover:border-[#6D1D3A] hover:text-[#6D1D3A] transition-colors"
-                    >
-                      <Pencil className="w-3 h-3" />
-                      Editar
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteProduct(product.id)}
-                      aria-label={`Excluir ${product.name}`}
-                      className="p-2 border border-[#1C1C1E]/15 text-[#1C1C1E]/55 hover:border-[#6D1D3A] hover:text-[#6D1D3A] transition-colors"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </section>
+            ))}
+          </>
         )}
 
-        {/* TAB: CATEGORIAS */}
-        {activeTab === 'categorias' && (
-          <section className="space-y-6 max-w-2xl">
-            <div>
-              <h2 className="font-editorial text-2xl sm:text-3xl text-[#1C1C1E]">
-                Categorias da Loja
-              </h2>
-              <p className="text-xs text-[#1C1C1E]/60 mt-0.5">
-                Adicione ou remova categorias exibidas no menu da vitrine e no cadastro de produtos.
-              </p>
-            </div>
+        {screen === 'frete' && (
+          <>
+            <h1 className="font-editorial text-3xl">Preço da entrega</h1>
+            <p className="text-base">Cadastre cada bairro e quanto custa entregar lá. O cliente escolhe o bairro e o valor entra no total.</p>
+            <PriceList items={zones} prefix="zona" nameLabel="Nome do bairro" valueLabel="Valor da entrega (R$)" addLabel="Adicionar bairro"
+              onChange={(delivery) => setSettings((prev) => ({ ...prev, delivery }))} />
+          </>
+        )}
 
-            <form
-              onSubmit={handleAddCategory}
-              className="bg-white border border-[#1C1C1E]/10 p-5 flex flex-col sm:flex-row gap-3"
-            >
-              <input
-                type="text"
-                required
-                value={newCategoryName}
-                onChange={(e) => {
-                  setNewCategoryName(e.target.value);
-                  setCategoryError('');
-                }}
-                placeholder="Nova categoria (ex: Box de Luxo, Orquídeas)"
-                className="flex-1 bg-[#FAF7F2] border border-[#1C1C1E]/15 px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#6D1D3A]"
-              />
-              <button
-                type="submit"
-                className="px-5 py-3 sm:py-2.5 bg-[#6D1D3A] text-white text-[11px] uppercase tracking-[0.2em] hover:bg-[#54142B] transition-colors"
-              >
-                Adicionar
-              </button>
+        {screen === 'extras' && (
+          <>
+            <h1 className="font-editorial text-3xl">Extras</h1>
+            <p className="text-base">Coisas que o cliente pode acrescentar a um produto.</p>
+            <PriceList items={addons} prefix="addon" nameLabel="Nome do extra" valueLabel="Preço (R$)" addLabel="Adicionar extra" onChange={setAddons} />
+          </>
+        )}
+
+        {screen === 'categorias' && (
+          <>
+            <h1 className="font-editorial text-3xl">Categorias</h1>
+            <form className={`${CARD} space-y-4`} onSubmit={(e) => {
+              e.preventDefault();
+              const name = category.trim();
+              if (!name) return;
+              if (['todos', ...categories.map((c) => c.toLowerCase())].includes(name.toLowerCase())) return setNotice('Essa categoria já existe.');
+              setCategories((prev) => [...prev, name]);
+              setCategory('');
+              setNotice('');
+            }}>
+              <Field label="Nova categoria"><input required className={INPUT} value={category} placeholder="Ex: Orquídeas" onChange={(e) => setCategory(e.target.value)} /></Field>
+              <button type="submit" className={PRIMARY}>Adicionar categoria</button>
             </form>
-
-            {categoryError && (
-              <p className="text-xs text-[#6D1D3A]">{categoryError}</p>
-            )}
-
-            <div className="bg-white border border-[#1C1C1E]/10 divide-y divide-[#1C1C1E]/8">
-              {categories.map((cat) => (
-                <div
-                  key={cat}
-                  className="px-5 py-4 flex items-center justify-between gap-4"
-                >
-                  <span className="text-sm font-medium text-[#1C1C1E]">{cat}</span>
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteCategory(cat)}
-                    aria-label={`Remover categoria ${cat}`}
-                    className="p-2 text-[#1C1C1E]/45 hover:text-[#6D1D3A] transition-colors"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
-              ))}
-            </div>
-          </section>
+            {notice && <p className="text-sm text-[#6D1D3A]">{notice}</p>}
+            {categories.map((c) => (
+              <div key={c} className={`${CARD} flex items-center justify-between`}>
+                <span className="text-base">{c}</span>
+                <button type="button" className="px-3 py-2 border border-[#1C1C1E]/20 text-sm text-[#6D1D3A]" onClick={() => {
+                  if (categories.length <= 1) return setNotice('Precisa ficar pelo menos uma categoria.');
+                  if (products.some((p) => p.category === c)) return setNotice(`Há produtos em "${c}". Mude a categoria deles antes.`);
+                  if (window.confirm(`Apagar a categoria "${c}"?`)) setCategories((prev) => prev.filter((x) => x !== c));
+                }}>Apagar</button>
+              </div>
+            ))}
+          </>
         )}
 
-        {/* TAB: ADICIONAIS */}
-        {activeTab === 'adicionais' && (
-          <section className="space-y-6 max-w-2xl">
-            <div>
-              <h2 className="font-editorial text-2xl sm:text-3xl text-[#1C1C1E]">
-                Adicionais Opcionais
-              </h2>
-              <p className="text-xs text-[#1C1C1E]/60 mt-0.5">
-                Itens extras exibidos no modal do produto que somam ao valor final.
-              </p>
-            </div>
-
-            <form
-              onSubmit={handleAddAddon}
-              className="bg-white border border-[#1C1C1E]/10 p-5 flex flex-col sm:flex-row gap-3"
-            >
-              <input
-                type="text"
-                required
-                value={addonName}
-                onChange={(e) => setAddonName(e.target.value)}
-                placeholder="Nome do adicional (ex: Ferrero Rocher)"
-                className="flex-1 bg-[#FAF7F2] border border-[#1C1C1E]/15 px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#6D1D3A]"
-              />
-              <input
-                type="number"
-                step="0.01"
-                min="0"
-                required
-                value={addonPrice}
-                onChange={(e) => setAddonPrice(e.target.value)}
-                placeholder="Valor (R$)"
-                className="sm:w-32 bg-[#FAF7F2] border border-[#1C1C1E]/15 px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#6D1D3A]"
-              />
-              <button
-                type="submit"
-                className="px-5 py-3 sm:py-2.5 bg-[#6D1D3A] text-white text-[11px] uppercase tracking-[0.2em] hover:bg-[#54142B] transition-colors"
-              >
-                Adicionar
-              </button>
+        {screen === 'loja' && (
+          <>
+            <h1 className="font-editorial text-3xl">Dados da loja</h1>
+            <form className={`${CARD} space-y-4`} onSubmit={(e) => {
+              e.preventDefault();
+              setSettings((prev) => ({ ...prev, whatsapp: whatsapp.replace(/\D/g, '') || prev.whatsapp, leadTime: leadTime.trim() }));
+              setNotice('Dados salvos.');
+            }}>
+              <Field label="WhatsApp que recebe os pedidos" help="Com 55 e o DDD."><input className={INPUT} inputMode="numeric" value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} /></Field>
+              <Field label="Prazo da encomenda" help="Aparece nos produtos sob encomenda. Ex: 3 dias"><input className={INPUT} value={leadTime} onChange={(e) => setLeadTime(e.target.value)} /></Field>
+              <button type="submit" className={PRIMARY}>Salvar</button>
             </form>
-
-            <div className="bg-white border border-[#1C1C1E]/10 divide-y divide-[#1C1C1E]/8">
-              {addons.map((addon) => (
-                <div
-                  key={addon.id}
-                  className="px-5 py-4 flex items-center justify-between gap-4"
-                >
-                  <div>
-                    <p className="text-sm font-medium text-[#1C1C1E]">
-                      + {addon.name}
-                    </p>
-                    <p className="text-xs text-[#6D1D3A]">
-                      {formatBRL(addon.price)}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteAddon(addon.id)}
-                    aria-label={`Remover ${addon.name}`}
-                    className="p-2 text-[#1C1C1E]/45 hover:text-[#6D1D3A] transition-colors"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
-
-        {/* TAB: CONFIGURAÇÕES */}
-        {activeTab === 'config' && (
-          <section className="space-y-6 max-w-xl">
-            <div>
-              <h2 className="font-editorial text-2xl sm:text-3xl text-[#1C1C1E]">
-                Configurações da Loja
-              </h2>
-              <p className="text-xs text-[#1C1C1E]/60 mt-0.5">
-                Configure o WhatsApp que receberá os pedidos e as demais preferências.
-              </p>
-            </div>
-
-            <form
-              onSubmit={handleSaveSettings}
-              className="bg-white border border-[#1C1C1E]/10 p-5 sm:p-6 space-y-5"
-            >
-              <div>
-                <label className="block text-[11px] uppercase tracking-[0.14em] text-[#1C1C1E]/60 mb-1.5">
-                  Número do WhatsApp (com DDI e DDD)
-                </label>
-                <input
-                  type="text"
-                  value={whatsappInput}
-                  onChange={(e) => setWhatsappInput(e.target.value)}
-                  placeholder="559684378422"
-                  className="w-full bg-[#FAF7F2] border border-[#1C1C1E]/15 px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#6D1D3A]"
-                />
-                <p className="text-[11px] text-[#1C1C1E]/50 mt-1">
-                  Link gerado: wa.me/{whatsappInput.replace(/\D/g, '') || '559684378422'}
-                </p>
-              </div>
-
-              {!supabase && (
-              <div>
-                <label className="block text-[11px] uppercase tracking-[0.14em] text-[#1C1C1E]/60 mb-1.5">
-                  PIN de Acesso do Painel (mínimo 4 dígitos)
-                </label>
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  value={newPinInput}
-                  onChange={(e) => setNewPinInput(e.target.value)}
-                  placeholder="1234"
-                  className="w-full bg-[#FAF7F2] border border-[#1C1C1E]/15 px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#6D1D3A]"
-                />
-              </div>
-              )}
-
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2">
-                <button
-                  type="submit"
-                  className="inline-flex items-center justify-center gap-2 px-6 py-3 sm:py-2.5 bg-[#6D1D3A] text-white text-[11px] uppercase tracking-[0.2em] hover:bg-[#54142B] transition-colors"
-                >
-                  <Check className="w-3.5 h-3.5" />
-                  Salvar Alterações
-                </button>
-
-                {savedNotice && (
-                  <span className="text-xs text-[#6D1D3A]">{savedNotice}</span>
-                )}
-              </div>
-            </form>
-
             {supabase && (
-              <form onSubmit={handleChangePassword} className="bg-white border border-[#1C1C1E]/10 p-5 sm:p-6 space-y-4">
-                <h3 className="font-editorial text-xl text-[#1C1C1E]">Alterar senha</h3>
-                <input type="password" autoComplete="new-password" placeholder="Nova senha" value={nextPassword}
-                  onChange={(e) => setNextPassword(e.target.value)} className="w-full bg-[#FAF7F2] border border-[#1C1C1E]/15 px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#6D1D3A]" />
-                <input type="password" autoComplete="new-password" placeholder="Repita a nova senha" value={repeatPassword}
-                  onChange={(e) => setRepeatPassword(e.target.value)} className="w-full bg-[#FAF7F2] border border-[#1C1C1E]/15 px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#6D1D3A]" />
-                {passwordNotice && <p role="status" className="text-xs text-[#6D1D3A]">{passwordNotice}</p>}
-                <button type="submit" className="px-6 py-3 sm:py-2.5 bg-[#6D1D3A] text-white text-[11px] uppercase tracking-[0.2em] hover:bg-[#54142B]">
-                  Salvar nova senha
-                </button>
+              <form className={`${CARD} space-y-4`} onSubmit={changePassword}>
+                <h2 className="text-lg font-medium">Trocar minha senha</h2>
+                <input type="password" autoComplete="new-password" className={INPUT} placeholder="Nova senha" value={nextPassword} onChange={(e) => setNextPassword(e.target.value)} />
+                <input type="password" autoComplete="new-password" className={INPUT} placeholder="Repita a nova senha" value={repeatPassword} onChange={(e) => setRepeatPassword(e.target.value)} />
+                <button type="submit" className={PRIMARY}>Salvar nova senha</button>
               </form>
             )}
-
-            <div className="pt-4 border-t border-[#1C1C1E]/10">
-              <button
-                type="button"
-                onClick={() => {
-                  if (window.confirm("Isso apaga as alterações do catálogo. Continuar?")) onResetDefaults();
-                }}
-                className="inline-flex items-center gap-2 text-xs text-[#1C1C1E]/55 hover:text-[#6D1D3A] transition-colors"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                Restaurar catálogo e configurações iniciais de demonstração
-              </button>
-            </div>
-          </section>
+            {notice && <p role="status" className="text-base text-[#6D1D3A]">{notice}</p>}
+          </>
         )}
       </main>
     </div>

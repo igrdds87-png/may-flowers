@@ -3,7 +3,7 @@ import { X, Plus, Minus, Check } from 'lucide-react';
 import { formatBRL } from '../utils/format';
 import { getProductAvailability } from '../data/initialData';
 
-export default function ProductModal({ product, addons, onClose, onAddToCart }) {
+export default function ProductModal({ product, addons, onClose, onAddToCart, leadTime }) {
   const [selectedAddonIds, setSelectedAddonIds] = useState([]);
   const [quantity, setQuantity] = useState(1);
 
@@ -106,6 +106,10 @@ export default function ProductModal({ product, addons, onClose, onAddToCart }) 
             <p className="text-sm text-[#1C1C1E]/75 font-light leading-relaxed">
               {product.description}
             </p>
+
+            {availability.tone === 'order' && leadTime && (
+              <p className="text-sm text-[#6D1D3A]">Prazo da encomenda: {leadTime}</p>
+            )}
 
             {/* Optional Add-ons */}
             {addons.length > 0 && availability.available && (

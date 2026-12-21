@@ -307,6 +307,7 @@ export default function App() {
       {/* Product Details Modal */}
       <ProductModal
         product={selectedProduct}
+        leadTime={settings.leadTime}
         addons={addons}
         onClose={() => setSelectedProduct(null)}
         onAddToCart={handleAddToCart}
@@ -320,6 +321,7 @@ export default function App() {
         onUpdateQuantity={handleUpdateCartQuantity}
         onRemoveItem={handleRemoveCartItem}
         whatsappNumber={settings.whatsapp}
+        zones={settings.delivery || []}
       />
     </div>
   );

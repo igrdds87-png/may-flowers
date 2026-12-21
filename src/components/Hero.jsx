@@ -44,7 +44,7 @@ export default function Hero() {
 
           {/* Editorial Main Photo */}
           <div className="lg:col-span-6">
-            <div className="relative max-w-md sm:max-w-lg mx-auto">
+            <div className="relative max-w-[260px] sm:max-w-lg mx-auto">
               <div className="aspect-[4/5] w-full overflow-hidden bg-white">
                 <img
                   src="./images/hero-editorial.jpg"

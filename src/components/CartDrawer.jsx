@@ -9,6 +9,7 @@ export default function CartDrawer({
   onUpdateQuantity,
   onRemoveItem,
   whatsappNumber,
+  zones = [],
 }) {
   const [customer, setCustomer] = useState({
     name: '',
@@ -38,6 +39,9 @@ export default function CartDrawer({
     return sum + (Number(item.price) + addonsSum) * item.quantity;
   }, 0);
 
+  const zone = zones.find((z) => z.name === customer.neighborhood);
+  const fee = zone ? Number(zone.price) : 0;
+
   const handleCheckout = (e) => {
     e.preventDefault();
     if (items.length === 0) return;
@@ -54,7 +58,8 @@ export default function CartDrawer({
       phone: whatsappNumber,
       items,
       customer,
-      total: subtotal,
+      total: subtotal + fee,
+      fee: zone ? fee : null,
     });
     window.open(url, '_blank', 'noopener,noreferrer');
   };
@@ -208,6 +213,20 @@ export default function CartDrawer({
                     <label className="block text-[11px] uppercase tracking-[0.14em] text-[#1C1C1E]/60 mb-1.5">
                       Bairro (Macapá/região) *
                     </label>
+                    {zones.length > 0 ? (
+                      <select
+                        required
+                        value={customer.neighborhood}
+                        onChange={(e) => setCustomer((c) => ({ ...c, neighborhood: e.target.value }))}
+                        className="w-full bg-white border border-[#1C1C1E]/15 px-3.5 py-2.5 text-sm"
+                      >
+                        <option value="">Escolha o bairro</option>
+                        {zones.map((z) => (
+                          <option key={z.id} value={z.name}>{z.name} ({formatBRL(z.price)})</option>
+                        ))}
+                        <option value="Outro bairro">Outro bairro (frete a combinar)</option>
+                      </select>
+                    ) : (
                     <input
                       type="text"
                       required
@@ -218,6 +237,7 @@ export default function CartDrawer({
                       placeholder="Ex: Centro, Buritizal"
                       className="w-full bg-white border border-[#1C1C1E]/15 px-3.5 py-2.5 text-sm text-[#1C1C1E] placeholder:text-[#1C1C1E]/35 focus:outline-none focus:border-[#6D1D3A]"
                     />
+                    )}
                   </div>
                   <div>
                     <label className="block text-[11px] uppercase tracking-[0.14em] text-[#1C1C1E]/60 mb-1.5">
@@ -261,10 +281,10 @@ export default function CartDrawer({
           <div className="px-6 py-5 border-t border-[#1C1C1E]/10 bg-white space-y-4">
             <div className="flex items-center justify-between">
               <span className="text-xs uppercase tracking-[0.18em] text-[#1C1C1E]/60">
-                Subtotal
+                {zone ? 'Total com entrega' : 'Subtotal (frete a combinar)'}
               </span>
               <span className="font-editorial text-2xl text-[#1C1C1E]">
-                {formatBRL(subtotal)}
+                {formatBRL(subtotal + fee)}
               </span>
             </div>
 

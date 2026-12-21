@@ -10,7 +10,7 @@ export function sanitizePhone(raw) {
   return String(raw || '').replace(/\D/g, '');
 }
 
-export function buildWhatsAppUrl({ phone, items, customer, total }) {
+export function buildWhatsAppUrl({ phone, items, customer, total, fee = null }) {
   const cleanPhone = sanitizePhone(phone) || '559684378422';
   const lines = [
     '*Olá, May Flowers!* Gostaria de finalizar meu pedido:',
@@ -32,6 +32,7 @@ export function buildWhatsAppUrl({ phone, items, customer, total }) {
   });
 
   lines.push('');
+  lines.push(fee === null ? '*Entrega:* a combinar' : `*Entrega:* ${formatBRL(fee)}`);
   lines.push(`*Total Estimado:* ${formatBRL(total)}`);
   lines.push('');
   lines.push('*Dados para Entrega:*');
