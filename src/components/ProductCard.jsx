@@ -65,7 +65,7 @@ export default function ProductCard({ product, onOpenDetails, onQuickAdd }) {
             {product.name}
           </button>
           <p className="mt-1 text-xs sm:text-sm font-normal text-[#1C1C1E]/85">
-            {formatBRL(product.price)}
+            A partir de {formatBRL(product.price)}
           </p>
         </div>
 

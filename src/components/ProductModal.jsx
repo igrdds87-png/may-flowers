@@ -99,8 +99,9 @@ export default function ProductModal({ product, addons, onClose, onAddToCart, le
                 {product.name}
               </h2>
               <p className="mt-1.5 text-lg text-[#6D1D3A] font-medium">
-                {formatBRL(product.price)}
+                A partir de {formatBRL(product.price)}
               </p>
+                <p className="text-xs text-[#1C1C1E]/60">Disponível em tamanhos variados. O valor final depende do tamanho e é confirmado no WhatsApp.</p>
             </div>
 
             <p className="text-sm text-[#1C1C1E]/75 font-light leading-relaxed">
@@ -195,7 +196,7 @@ export default function ProductModal({ product, addons, onClose, onAddToCart, le
               }`}
             >
               {availability.available
-                ? `Adicionar à Sacola • ${formatBRL(totalPrice)}`
+                ? `Adicionar à Sacola • a partir de ${formatBRL(totalPrice)}`
                 : 'Produto Esgotado'}
             </button>
           </div>

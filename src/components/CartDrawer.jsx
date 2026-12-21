@@ -62,7 +62,7 @@ export default function CartDrawer({
       setLocationNote(
         found.zone
           ? `Localização anexada. Confira se o bairro é ${found.zone} e complete o número.`
-          : 'Localização anexada. Agora escolha o bairro e complete o endereço.'
+          : 'Localização anexada. Escolha seu bairro na lista (se não estiver nela, toque em “Outro bairro”) e complete o endereço.'
       );
     } catch {
       setLocationNote('Não consegui pegar a localização. Preencha o endereço normalmente.');
@@ -204,7 +204,7 @@ export default function CartDrawer({
                           </div>
 
                           <span className="text-sm font-medium text-[#1C1C1E]">
-                            {formatBRL(lineTotal)}
+                            a partir de {formatBRL(lineTotal)}
                           </span>
                         </div>
                       </div>
@@ -257,6 +257,37 @@ export default function CartDrawer({
                   )}
                 </div>
 
+                <div>
+                  <label className="block text-[11px] uppercase tracking-[0.14em] text-[#1C1C1E]/60 mb-1.5">
+                    Bairro (Macapá/região) *
+                  </label>
+                  {zones.length > 0 ? (
+                    <select
+                      required
+                      value={customer.neighborhood}
+                      onChange={(e) => setCustomer((c) => ({ ...c, neighborhood: e.target.value }))}
+                      className="w-full bg-white border border-[#1C1C1E]/15 px-3.5 py-2.5 text-sm"
+                    >
+                      <option value="">Escolha o bairro</option>
+                      {zones.map((z) => (
+                        <option key={z.id} value={z.name}>{z.name} ({formatBRL(z.price)})</option>
+                      ))}
+                      <option value="Outro bairro">Outro bairro (frete a combinar)</option>
+                    </select>
+                  ) : (
+                  <input
+                    type="text"
+                    required
+                    value={customer.neighborhood}
+                    onChange={(e) =>
+                      setCustomer((c) => ({ ...c, neighborhood: e.target.value }))
+                    }
+                    placeholder="Ex: Centro, Buritizal"
+                    className="w-full bg-white border border-[#1C1C1E]/15 px-3.5 py-2.5 text-sm text-[#1C1C1E] placeholder:text-[#1C1C1E]/35 focus:outline-none focus:border-[#6D1D3A]"
+                  />
+                  )}
+                </div>
+
                 {customer.neighborhood === 'Outro bairro' && (
                   <div>
                     <label className="block text-[11px] uppercase tracking-[0.14em] text-[#1C1C1E]/60 mb-1.5">
@@ -287,37 +318,7 @@ export default function CartDrawer({
                   />
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-[11px] uppercase tracking-[0.14em] text-[#1C1C1E]/60 mb-1.5">
-                      Bairro (Macapá/região) *
-                    </label>
-                    {zones.length > 0 ? (
-                      <select
-                        required
-                        value={customer.neighborhood}
-                        onChange={(e) => setCustomer((c) => ({ ...c, neighborhood: e.target.value }))}
-                        className="w-full bg-white border border-[#1C1C1E]/15 px-3.5 py-2.5 text-sm"
-                      >
-                        <option value="">Escolha o bairro</option>
-                        {zones.map((z) => (
-                          <option key={z.id} value={z.name}>{z.name} ({formatBRL(z.price)})</option>
-                        ))}
-                        <option value="Outro bairro">Outro bairro (frete a combinar)</option>
-                      </select>
-                    ) : (
-                    <input
-                      type="text"
-                      required
-                      value={customer.neighborhood}
-                      onChange={(e) =>
-                        setCustomer((c) => ({ ...c, neighborhood: e.target.value }))
-                      }
-                      placeholder="Ex: Centro, Buritizal"
-                      className="w-full bg-white border border-[#1C1C1E]/15 px-3.5 py-2.5 text-sm text-[#1C1C1E] placeholder:text-[#1C1C1E]/35 focus:outline-none focus:border-[#6D1D3A]"
-                    />
-                    )}
-                  </div>
+                <div>
                   <div>
                     <label className="block text-[11px] uppercase tracking-[0.14em] text-[#1C1C1E]/60 mb-1.5">
                       Data desejada
@@ -360,7 +361,7 @@ export default function CartDrawer({
           <div className="px-6 py-5 border-t border-[#1C1C1E]/10 bg-white space-y-4">
             <div className="flex items-center justify-between">
               <span className="text-xs uppercase tracking-[0.18em] text-[#1C1C1E]/60">
-                {zone ? 'Total com entrega' : 'Subtotal (frete a combinar)'}
+                {zone ? 'Total a partir de, com entrega' : 'A partir de (frete a combinar)'}
               </span>
               <span className="font-editorial text-2xl text-[#1C1C1E]">
                 {formatBRL(subtotal + fee)}

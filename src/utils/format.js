@@ -27,13 +27,14 @@ export function buildWhatsAppUrl({ phone, items, customer, total, fee = null }) 
       (item.price + (item.addons || []).reduce((sum, a) => sum + a.price, 0)) *
       item.quantity;
     lines.push(
-      `${index + 1}. ${item.quantity}x ${item.name}${addonsText} — ${formatBRL(itemTotal)}`
+      `${index + 1}. ${item.quantity}x ${item.name}${addonsText} — a partir de ${formatBRL(itemTotal)}`
     );
   });
 
   lines.push('');
   lines.push(fee === null ? '*Entrega:* a combinar' : `*Entrega:* ${formatBRL(fee)}`);
-  lines.push(`*Total Estimado:* ${formatBRL(total)}`);
+  lines.push(`*Total a partir de:* ${formatBRL(total)}`);
+  lines.push('_Qual tamanho vocês têm disponível?_');
   lines.push('');
   lines.push('*Dados para Entrega:*');
   lines.push(`• Cliente: ${customer.name.trim()}`);
