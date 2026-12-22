@@ -14,16 +14,16 @@ export default function Hero() {
           {/* Editorial Copy */}
           <div className="lg:col-span-6 space-y-6 sm:space-y-8 text-center lg:text-left">
             <p className="text-[11px] uppercase tracking-[0.28em] text-[#C5A059] font-medium">
-              Alta Floricultura Permanente
+              Feitas à mão em Macapá
             </p>
 
             <h1 className="font-editorial text-4xl sm:text-6xl lg:text-[64px] leading-[1.06] text-[#1C1C1E] font-normal tracking-tight">
-              Flores Eternas Realistas
+              Flores que não murcham
             </h1>
 
             <p className="text-sm sm:text-base text-[#1C1C1E]/70 font-light max-w-md mx-auto lg:mx-0 leading-relaxed">
-              Entregas em Macapá e região. Composições artesanais que preservam a
-              beleza, o toque e a sofisticação das flores por anos.
+              Buquês e arranjos de flores eternas, por encomenda, com entrega
+              em Macapá e região.
             </p>
 
             <div className="pt-2 flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-5">
@@ -36,9 +36,14 @@ export default function Hero() {
                 <ArrowDown className="w-3.5 h-3.5 stroke-[1.5]" />
               </button>
 
-              <span className="text-[11px] uppercase tracking-[0.2em] text-[#1C1C1E]/50">
+              <a
+                href="https://instagram.com/may_flowers_mcp"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-[11px] uppercase tracking-[0.2em] text-[#6D1D3A] underline underline-offset-4 py-2"
+              >
                 @may_flowers_mcp
-              </span>
+              </a>
             </div>
           </div>
 
@@ -53,8 +58,8 @@ export default function Hero() {
                 />
               </div>
               <div className="mt-3 flex items-center justify-between text-[11px] uppercase tracking-[0.18em] text-[#1C1C1E]/50">
-                <span>Coleção Assinatura</span>
-                <span>Feito para durar</span>
+                <span>Flores eternas</span>
+                <span>Duram anos</span>
               </div>
             </div>
           </div>

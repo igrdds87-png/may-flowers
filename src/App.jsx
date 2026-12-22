@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Instagram, MapPin } from 'lucide-react';
+import { Instagram, MapPin, MessageCircle } from 'lucide-react';
 import FallingFlowers from './components/FallingFlowers';
 import Header from './components/Header';
 import Hero from './components/Hero';
@@ -9,6 +9,7 @@ import CartDrawer from './components/CartDrawer';
 import AdminPanel from './components/AdminPanel';
 import { STORAGE_KEYS, loadFromStorage, saveToStorage, getProductAvailability } from './data/initialData';
 import { useCatalog, DEFAULT_CATALOG } from './lib/useCatalog';
+import { formatBRL, sanitizePhone } from './utils/format';
 
 export default function App() {
   const { catalog, status, saveState, update, reload } = useCatalog();
@@ -234,17 +235,17 @@ export default function App() {
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 sm:gap-4 mb-8 sm:mb-14">
             <div>
               <p className="text-[10px] sm:text-[11px] uppercase tracking-[0.26em] text-[#C5A059] mb-1.5 sm:mb-2">
-                Curadoria Floral
+                Nossos arranjos
               </p>
               <h2 className="font-editorial text-3xl sm:text-4xl text-[#1C1C1E] font-normal">
                 {activeCategory === 'Todos'
-                  ? 'Nossa Coleção'
+                  ? 'Escolha o seu'
                   : activeCategory}
               </h2>
             </div>
             <p className="text-xs text-[#1C1C1E]/55">
               {visibleProducts.length}{' '}
-              {visibleProducts.length === 1 ? 'peça disponível' : 'peças disponíveis'}
+              {visibleProducts.length === 1 ? 'modelo' : 'modelos'}
             </p>
           </div>
 
@@ -290,6 +291,34 @@ export default function App() {
             ))}
           </ol>
         </section>
+        {(settings.delivery || []).length > 0 && (
+          <section id="entrega" aria-label="Entrega" className="max-w-xl mx-auto px-5 py-12">
+            <h2 className="font-editorial text-2xl sm:text-3xl text-center mb-2">Quanto custa a entrega</h2>
+            <p className="text-center text-sm font-light text-[#1C1C1E]/70 mb-6">Em outros bairros, o valor é combinado no WhatsApp.</p>
+            <ul className="grid sm:grid-cols-2 sm:gap-x-10">
+              {settings.delivery.map((z) => (
+                <li key={z.id} className="flex justify-between border-b border-[#1C1C1E]/10 py-2.5 text-sm">
+                  <span>{z.name}</span>
+                  <span className="text-[#6D1D3A] font-medium">{formatBRL(z.price)}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        <section aria-label="Contato" className="px-5 pb-14 text-center">
+          <h2 className="font-editorial text-2xl sm:text-3xl mb-2">Ficou com dúvida?</h2>
+          <p className="text-sm font-light text-[#1C1C1E]/70 mb-5">Pergunte sobre tamanhos, cores e prazos.</p>
+          <a
+            href={`https://wa.me/${sanitizePhone(settings.whatsapp)}?text=${encodeURIComponent('Olá, May! Vim pelo site e tenho uma dúvida.')}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-2.5 px-8 py-3.5 bg-[#6D1D3A] text-white text-[11px] uppercase tracking-[0.2em]"
+          >
+            <MessageCircle className="w-4 h-4 stroke-[1.75]" />
+            Falar com a May
+          </a>
+        </section>
       </main>
 
       {/* Editorial Footer */}
@@ -300,7 +329,7 @@ export default function App() {
           </p>
 
           <p className="text-xs text-[#1C1C1E]/60 max-w-md leading-relaxed">
-            Flores eternas realistas feitas com carinho para celebrar histórias que merecem durar para sempre.
+            Flores que não murcham, feitas com carinho em Macapá.
           </p>
 
           <div className="flex flex-wrap items-center justify-center gap-6 text-xs text-[#1C1C1E]/75">
@@ -336,7 +365,7 @@ export default function App() {
       {/* Product Details Modal */}
       <ProductModal
         product={selectedProduct}
-        addons={addons}
+        addons={addons.filter((a) => !(selectedProduct?.hiddenAddons || []).includes(a.id))}
         onClose={() => setSelectedProduct(null)}
         onAddToCart={handleAddToCart}
       />

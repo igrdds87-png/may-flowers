@@ -18,20 +18,17 @@ const money = (v) => Math.max(0, Number(String(v).replace(',', '.')) || 0);
 const newId = (p) => `${p}-${Date.now()}`;
 
 const SITUATIONS = [
-  { id: 'pronto', title: 'Tenho pronto', help: 'O cliente pode receber logo.' },
-  { id: 'encomenda', title: 'Faço sob encomenda', help: 'O cliente pede e você produz.' },
+  { id: 'encomenda', title: 'Disponível para encomenda', help: 'Aparece no site e o cliente pode pedir.' },
   { id: 'esgotado', title: 'Esgotado', help: 'Aparece no site, mas não dá para pedir.' },
   { id: 'escondido', title: 'Esconder do site', help: 'Ninguém vê. Você pode mostrar depois.' },
 ];
 
 const situationOf = (p) =>
-  p.status === 'Pausado' ? 'escondido'
-    : p.status === 'Esgotado' ? 'esgotado'
-    : Number(p.stock) > 0 ? 'pronto' : 'encomenda';
+  p.status === 'Pausado' ? 'escondido' : p.status === 'Esgotado' ? 'esgotado' : 'encomenda';
 
-const fromSituation = (situation, stock) => ({
+const fromSituation = (situation) => ({
   status: situation === 'escondido' ? 'Pausado' : situation === 'esgotado' ? 'Esgotado' : 'Ativo',
-  stock: situation === 'pronto' ? Math.max(1, parseInt(stock, 10) || 1) : 0,
+  stock: 0,
 });
 
 function Field({ label, help, children }) {
@@ -61,7 +58,7 @@ function Arrows({ index, total, label, onMove }) {
   );
 }
 
-function ProductWizard({ product, categories, onSave, onCancel }) {
+function ProductWizard({ product, categories, addons, onSave, onCancel }) {
   const [step, setStep] = useState(0);
   const [form, setForm] = useState(() => ({
     name: product?.name || '',
@@ -71,8 +68,8 @@ function ProductWizard({ product, categories, onSave, onCancel }) {
     image: product?.image || '',
     featured: Boolean(product?.featured),
     bestSeller: Boolean(product?.bestSeller),
-    situation: product ? situationOf(product) : 'pronto',
-    stock: product?.stock > 0 ? String(product.stock) : '1',
+    situation: product ? situationOf(product) : 'encomenda',
+    hiddenAddons: product?.hiddenAddons || [],
   }));
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
@@ -106,10 +103,10 @@ function ProductWizard({ product, categories, onSave, onCancel }) {
   };
 
   const save = () => {
-    const { situation, stock, ...rest } = form;
+    const { situation, ...rest } = form;
     onSave({
       ...rest,
-      ...fromSituation(situation, stock),
+      ...fromSituation(situation),
       id: product?.id || newId('prod'),
       name: form.name.trim(),
       description: form.description.trim(),
@@ -172,10 +169,17 @@ function ProductWizard({ product, categories, onSave, onCancel }) {
               </button>
             ))}
           </div>
-          {form.situation === 'pronto' && (
-            <Field label="Quantos você tem prontos?">
-              <input className={INPUT} inputMode="numeric" value={form.stock} onChange={(e) => set({ stock: e.target.value })} />
-            </Field>
+          {addons.length > 0 && (
+            <div className="space-y-2">
+              <p className="text-base font-medium">Quais extras oferecer neste produto?</p>
+              {addons.map((a) => (
+                <label key={a.id} className={`${CARD} flex items-center gap-3 text-base`}>
+                  <input type="checkbox" className="w-5 h-5 accent-[#6D1D3A]" checked={!form.hiddenAddons.includes(a.id)}
+                    onChange={(e) => set({ hiddenAddons: e.target.checked ? form.hiddenAddons.filter((id) => id !== a.id) : [...form.hiddenAddons, a.id] })} />
+                  {a.name}
+                </label>
+              ))}
+            </div>
           )}
         </div>
       )}
@@ -389,6 +393,7 @@ export default function AdminPanel({
             key={editing?.id || 'novo'}
             product={editing}
             categories={categories}
+            addons={addons}
             onCancel={() => go(editing ? 'produtos' : 'inicio')}
             onSave={(saved) => {
               setProducts((prev) => editing ? prev.map((p) => (p.id === saved.id ? saved : p)) : [saved, ...prev]);

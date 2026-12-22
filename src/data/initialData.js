@@ -23,6 +23,7 @@ export const INITIAL_PRODUCTS = [
   },
   {
     id: 'buque-girassois-ferrero',
+    hiddenAddons: ['addon-ferrero'],
     name: 'Buquê de Girassóis com Ferrero',
     price: 95,
     category: 'Girassóis',
@@ -35,6 +36,7 @@ export const INITIAL_PRODUCTS = [
   },
   {
     id: 'buque-pelucia',
+    hiddenAddons: ['addon-pelucia'],
     name: 'Buquê com Pelúcia',
     price: 110,
     category: 'Buquês',
