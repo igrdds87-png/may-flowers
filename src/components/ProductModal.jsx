@@ -71,7 +71,7 @@ export default function ProductModal({ product, addons, onClose, onAddToCart }) 
             <img
               src={product.image}
               alt={product.name}
-              className="w-full h-full object-cover object-center"
+              className={`w-full h-full ${product.fit === 'contain' ? 'object-contain' : 'object-cover'} object-center`}
             />
           </div>
         </div>
@@ -81,7 +81,7 @@ export default function ProductModal({ product, addons, onClose, onAddToCart }) 
           <div className="space-y-4">
             <div className="flex items-center gap-3 text-[10px] uppercase tracking-[0.2em]">
               <span className="text-[#1C1C1E]/50">{product.category}</span>
-              <span className="text-[#C5A059]">•</span>
+              {product.category && <span className="text-[#C5A059]">•</span>}
               <span
                 className={
                   availability.available ? 'text-[#6D1D3A] font-medium' : 'text-[#1C1C1E]/50'
@@ -103,7 +103,7 @@ export default function ProductModal({ product, addons, onClose, onAddToCart }) 
               </div>
             </div>
 
-            <p className="text-sm text-[#1C1C1E]/75 font-light leading-relaxed">
+            <p className="text-sm text-[#1C1C1E]/75 font-light leading-relaxed whitespace-pre-line">
               {product.description}
             </p>
 

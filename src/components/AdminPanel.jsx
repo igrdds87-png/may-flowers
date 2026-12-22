@@ -64,10 +64,11 @@ function ProductWizard({ product, categories, addons, onSave, onCancel }) {
     name: product?.name || '',
     description: product?.description || '',
     price: product ? String(product.price) : '',
-    category: product?.category || categories[0],
+    category: product ? product.category || '' : categories[0],
     image: product?.image || '',
     featured: Boolean(product?.featured),
     bestSeller: Boolean(product?.bestSeller),
+    isNew: Boolean(product?.isNew),
     situation: product ? situationOf(product) : 'encomenda',
     hiddenAddons: product?.hiddenAddons || [],
   }));
@@ -93,7 +94,7 @@ function ProductWizard({ product, categories, addons, onSave, onCancel }) {
             reader.onerror = reject;
             reader.readAsDataURL(blob);
           });
-      set({ image });
+      set({ image, fit: undefined });
     } catch {
       setError('Não consegui enviar essa foto. Tente outra ou veja se está com internet.');
     } finally {
@@ -105,6 +106,7 @@ function ProductWizard({ product, categories, addons, onSave, onCancel }) {
   const save = () => {
     const { situation, ...rest } = form;
     onSave({
+      ...product,
       ...rest,
       ...fromSituation(situation),
       id: product?.id || newId('prod'),
@@ -148,6 +150,7 @@ function ProductWizard({ product, categories, addons, onSave, onCancel }) {
           </Field>
           <Field label="Categoria">
             <select className={INPUT} value={form.category} onChange={(e) => set({ category: e.target.value })}>
+              <option value="">Sem categoria (só em Todos)</option>
               {categories.map((c) => <option key={c}>{c}</option>)}
             </select>
           </Field>
@@ -194,6 +197,10 @@ function ProductWizard({ product, categories, addons, onSave, onCancel }) {
           <label className="flex items-center gap-3 text-base pt-2">
             <input type="checkbox" className="w-5 h-5 accent-[#6D1D3A]" checked={form.bestSeller} onChange={(e) => set({ bestSeller: e.target.checked })} />
             Mostrar em “Mais vendidos”
+          </label>
+          <label className="flex items-center gap-3 text-base pt-2">
+            <input type="checkbox" className="w-5 h-5 accent-[#6D1D3A]" checked={form.isNew} onChange={(e) => set({ isNew: e.target.checked })} />
+            Mostrar em “Novidades”
           </label>
         </div>
       )}

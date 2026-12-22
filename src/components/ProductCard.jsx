@@ -31,7 +31,7 @@ export default function ProductCard({ product, onOpenDetails }) {
           src={product.image}
           alt={product.name}
           loading="lazy"
-          className={`w-full h-full object-cover object-center transition-transform duration-700 group-hover:scale-[1.03] ${
+          className={`w-full h-full ${product.fit === 'contain' ? 'object-contain' : 'object-cover'} object-center transition-transform duration-700 group-hover:scale-[1.03] ${
             !availability.available ? 'opacity-65 grayscale-[25%]' : ''
           }`}
         />

@@ -29,6 +29,10 @@ export function buildWhatsAppUrl({ phone, items, customer, total, fee = null }) 
     lines.push(
       `${index + 1}. ${item.quantity}x ${item.name}${addonsText} — a partir de ${formatBRL(itemTotal)}`
     );
+    // O catálogo tem nomes repetidos; o link da foto mostra à May qual é o modelo.
+    if (item.image && !item.image.startsWith('data:') && typeof window !== 'undefined') {
+      lines.push(`   Foto: ${new URL(item.image, window.location.origin + '/').href}`);
+    }
   });
 
   lines.push('');

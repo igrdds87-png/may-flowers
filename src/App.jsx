@@ -217,16 +217,19 @@ export default function App() {
         <Hero />
 
         {/* Catalog Section */}
-        {activeCategory === 'Todos' && products.some((p) => p.bestSeller && p.status === 'Ativo') && (
-          <section aria-label="Mais vendidos" className="max-w-7xl mx-auto px-4 sm:px-8 pt-12 sm:pt-16">
-            <h2 className="font-editorial text-3xl sm:text-4xl mb-6">Mais vendidos</h2>
-            <div className="grid grid-cols-2 lg:grid-cols-3 gap-x-4 sm:gap-x-8 gap-y-10">
-              {products.filter((p) => p.bestSeller && p.status === 'Ativo').map((product) => (
-                <ProductCard key={product.id} product={product} onOpenDetails={setSelectedProduct} />
-              ))}
-            </div>
-          </section>
-        )}
+        {activeCategory === 'Todos' && [['isNew', 'Novidades'], ['bestSeller', 'Mais vendidos']].map(([flag, title]) => {
+          const list = products.filter((p) => p[flag] && p.status === 'Ativo');
+          return list.length > 0 && (
+            <section key={flag} aria-label={title} className="max-w-7xl mx-auto px-4 sm:px-8 pt-12 sm:pt-16">
+              <h2 className="font-editorial text-3xl sm:text-4xl mb-6">{title}</h2>
+              <div className="grid grid-cols-2 lg:grid-cols-3 gap-x-4 sm:gap-x-8 gap-y-10">
+                {list.map((product) => (
+                  <ProductCard key={product.id} product={product} onOpenDetails={setSelectedProduct} />
+                ))}
+              </div>
+            </section>
+          );
+        })}
 
         <section
           id="catalogo"
