@@ -33,6 +33,22 @@ export default function App() {
 
   useEffect(() => saveToStorage(STORAGE_KEYS.CART, cart), [cart]);
 
+  // Com produto ou sacola abertos, o "voltar" do celular fecha a janela em vez de sair do site.
+  const overlayOpen = Boolean(selectedProduct) || isCartOpen;
+  useEffect(() => {
+    document.body.style.overflow = overlayOpen ? 'hidden' : '';
+    if (overlayOpen && !window.history.state?.overlay) window.history.pushState({ overlay: true }, '');
+    else if (!overlayOpen && window.history.state?.overlay) window.history.back();
+  }, [overlayOpen]);
+  useEffect(() => {
+    const close = () => {
+      setSelectedProduct(null);
+      setIsCartOpen(false);
+    };
+    window.addEventListener('popstate', close);
+    return () => window.removeEventListener('popstate', close);
+  }, []);
+
   // Reset activeCategory if it was removed in admin
   useEffect(() => {
     if (activeCategory !== 'Todos' && !categories.includes(activeCategory)) {
@@ -233,7 +249,7 @@ export default function App() {
 
         <section
           id="catalogo"
-          className="max-w-7xl mx-auto px-4 sm:px-8 py-12 sm:py-20 border-t border-[#1C1C1E]/8"
+          className="scroll-mt-24 sm:scroll-mt-32 max-w-7xl mx-auto px-4 sm:px-8 py-12 sm:py-20 border-t border-[#1C1C1E]/8"
         >
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 sm:gap-4 mb-8 sm:mb-14">
             <div>

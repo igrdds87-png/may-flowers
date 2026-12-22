@@ -14,7 +14,14 @@ const PRIMARY = 'w-full py-4 px-5 bg-[#6D1D3A] text-white text-sm uppercase trac
 const SECONDARY = 'w-full py-4 px-5 bg-white border border-[#1C1C1E]/20 text-sm uppercase tracking-[0.14em]';
 const CARD = 'bg-white border border-[#1C1C1E]/10 p-4';
 
-const money = (v) => Math.max(0, Number(String(v).replace(',', '.')) || 0);
+// Aceita "85", "85,50", "R$ 90" e "1.250,00".
+const money = (v) => {
+  let t = String(v).replace(/[^\d.,]/g, '');
+  if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
+  else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '');
+  return Number(t) || 0;
+};
+const plain = (v) => String(v).normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
 const newId = (p) => `${p}-${Date.now()}`;
 
 const SITUATIONS = [
@@ -145,7 +152,7 @@ function Showcase({ products, setProducts, settings, setSettings }) {
               <div key={p.id} className="flex gap-3 border-t border-[#1C1C1E]/10 pt-3">
                 <img src={p.image} alt="" className="w-20 h-24 object-cover" />
                 <div className="flex-1 space-y-2">
-                  <p className="text-base">{p.name}</p>
+                  <p className="text-base">{p.name}{p.status === 'Pausado' ? ' (escondido, não aparece)' : p.status === 'Esgotado' ? ' (esgotado, não aparece)' : ''}</p>
                   <PhotoButton label="Trocar a foto" className="py-2 px-3 border border-[#1C1C1E]/20 text-sm" onPhoto={(image) => patch(p.id, { image, fit: undefined })} />
                   <button type="button" className="w-full py-2 px-3 border border-[#1C1C1E]/20 text-sm text-[#6D1D3A]" onClick={() => patch(p.id, { [flag]: false })}>Tirar daqui</button>
                 </div>
@@ -309,7 +316,7 @@ function ProductWizard({ product, categories, addons, onSave, onCancel }) {
           <img src={form.image} alt="" className="w-full max-w-xs mx-auto aspect-[4/5] object-cover" />
           <p className="font-editorial text-2xl">{form.name}</p>
           <p className="text-lg text-[#6D1D3A]">{formatBRL(money(form.price))}</p>
-          <p className="text-sm">{form.category} • {SITUATIONS.find((s) => s.id === form.situation).title}</p>
+          <p className="text-sm">{form.category || 'Sem categoria'} • {SITUATIONS.find((s) => s.id === form.situation).title}</p>
           <p className="text-sm text-[#1C1C1E]/70">{form.description}</p>
           <label className="flex items-center gap-3 text-base pt-2">
             <input type="checkbox" className="w-5 h-5 accent-[#6D1D3A]" checked={form.bestSeller} onChange={(e) => set({ bestSeller: e.target.checked })} />
@@ -344,10 +351,13 @@ function PriceList({ items, onChange, nameLabel, valueLabel, addLabel, prefix })
   const [name, setName] = useState('');
   const [value, setValue] = useState('');
   const [editing, setEditing] = useState(null);
-  const reset = () => { setName(''); setValue(''); setEditing(null); };
+  const [warning, setWarning] = useState('');
+  const reset = () => { setName(''); setValue(''); setEditing(null); setWarning(''); };
   const submit = (e) => {
     e.preventDefault();
     if (!name.trim() || value === '') return;
+    if (!/\d/.test(value)) return setWarning('No valor, digite um número. Ex: 10 ou 10,50');
+    if (items.some((i) => i.id !== editing && plain(i.name) === plain(name))) return setWarning('Já existe um com esse nome. Use o botão “Mudar” dele.');
     const item = { id: editing || newId(prefix), name: name.trim(), price: money(value) };
     onChange(editing ? items.map((i) => (i.id === editing ? item : i)) : [...items, item]);
     reset();
@@ -359,6 +369,7 @@ function PriceList({ items, onChange, nameLabel, valueLabel, addLabel, prefix })
         <Field label={valueLabel}><input required className={INPUT} inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} /></Field>
         <button type="submit" className={PRIMARY}>{editing ? 'Salvar mudança' : addLabel}</button>
         {editing && <button type="button" className={SECONDARY} onClick={reset}>Cancelar</button>}
+        {warning && <p role="alert" className="text-sm text-[#6D1D3A]">{warning}</p>}
       </form>
       {items.map((i) => (
         <div key={i.id} className={`${CARD} flex items-center gap-3`}>
@@ -604,6 +615,14 @@ export default function AdminPanel({
               <div key={c} className={`${CARD} flex items-center gap-3`}>
                 <Arrows index={index} total={categories.length} label={c} onMove={(step) => setCategories((prev) => move(prev, index, step))} />
                 <span className="text-base flex-1">{c}</span>
+                <button type="button" aria-label={`Renomear ${c}`} className="px-3 py-2 border border-[#1C1C1E]/20 text-sm" onClick={() => {
+                  const name = window.prompt('Novo nome da categoria', c)?.trim();
+                  if (!name || name === c) return;
+                  if (['todos', ...categories.filter((x) => x !== c).map(plain)].includes(plain(name))) return setNotice('Essa categoria já existe.');
+                  setCategories((prev) => prev.map((x) => (x === c ? name : x)));
+                  setProducts((prev) => prev.map((p) => (p.category === c ? { ...p, category: name } : p)));
+                  setNotice('');
+                }}>Renomear</button>
                 <button type="button" className="px-3 py-2 border border-[#1C1C1E]/20 text-sm text-[#6D1D3A]" onClick={() => {
                   if (categories.length <= 1) return setNotice('Precisa ficar pelo menos uma categoria.');
                   if (products.some((p) => p.category === c)) return setNotice(`Há produtos em "${c}". Mude a categoria deles antes.`);
@@ -619,7 +638,11 @@ export default function AdminPanel({
             <h1 className="font-editorial text-3xl">Dados da loja</h1>
             <form className={`${CARD} space-y-4`} onSubmit={(e) => {
               e.preventDefault();
-              setSettings((prev) => ({ ...prev, whatsapp: whatsapp.replace(/\D/g, '') || prev.whatsapp, notice: banner.trim() }));
+              let phone = whatsapp.replace(/\D/g, '');
+              if (phone.length === 10 || phone.length === 11) phone = `55${phone}`;
+              if (!/^55\d{10,11}$/.test(phone)) return setNotice('Confira o WhatsApp: DDD e número. Nada foi salvo.');
+              setWhatsapp(phone);
+              setSettings((prev) => ({ ...prev, whatsapp: phone, notice: banner.trim() }));
               setNotice('Dados salvos.');
             }}>
               <Field label="WhatsApp que recebe os pedidos" help="Com 55 e o DDD."><input className={INPUT} inputMode="numeric" value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} /></Field>

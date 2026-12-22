@@ -59,9 +59,9 @@ export default function Header({
                 type="button"
                 onClick={() => {
                   onSelectCategory(category);
-                  const el = document.getElementById('catalogo');
-                  if (el && window.scrollY < 100 && category !== 'Todos') {
-                    el.scrollIntoView({ behavior: 'smooth' });
+                  // Espera a tela redesenhar antes de rolar até os produtos.
+                  if (category !== 'Todos' || window.scrollY > 100) {
+                    setTimeout(() => document.getElementById('catalogo')?.scrollIntoView(), 50);
                   }
                 }}
                 className={`whitespace-nowrap text-[11px] uppercase tracking-[0.18em] sm:tracking-[0.2em] pb-1 transition-all border-b ${
