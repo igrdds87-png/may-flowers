@@ -1,4 +1,4 @@
-export const INITIAL_CATEGORIES = ['Buquês', 'Girassóis', 'Vasos', 'Alianças'];
+export const INITIAL_CATEGORIES = ['Buquês', 'Cestas', 'Vasos', 'Alianças'];
 
 export const STORAGE_KEYS = {
   PRODUCTS: 'may_flowers_products_v1',
@@ -10,42 +10,53 @@ export const STORAGE_KEYS = {
 
 export const INITIAL_PRODUCTS = [
   {
+    id: 'buque-eterno',
+    name: 'Buquê Eterno de Rosas',
+    price: 85,
+    category: 'Buquês',
+    description:
+      'Rosas de cetim feitas à mão, que não murcham. Cores e tamanho a combinar.',
+    stock: 0,
+    status: 'Ativo',
+    featured: true,
+    image: './images/buque-eterno.jpg',
+  },
+  {
     id: 'buque-lirios',
     name: 'Buquê de Lírios',
     price: 85,
     category: 'Buquês',
     description:
-      'Lírios eternos realistas em tons de branco e rosa suave, finalizados em papel editorial fosco e fita de cetim bordô. Feitos para durar anos com a mesma delicadeza.',
-    stock: 6,
-    status: 'Ativo', // 'Ativo' | 'Pausado' | 'Esgotado'
-    featured: true,
-    image: './images/buque-lirios.jpg',
-  },
-  {
-    id: 'buque-girassois-ferrero',
-    hiddenAddons: ['addon-ferrero'],
-    name: 'Buquê de Girassóis com Ferrero',
-    price: 95,
-    category: 'Girassóis',
-    description:
-      'Girassóis eternos de pétalas aveludadas acompanhados de bombons Ferrero Rocher. Uma composição luminosa e sofisticada para surpreender em qualquer ocasião.',
-    stock: 4,
+      'Lírios eternos feitos à mão. Cores e tamanho a combinar.',
+    stock: 0,
     status: 'Ativo',
     featured: true,
-    image: './images/buque-girassois.jpg',
+    image: './images/lirios.jpg',
   },
   {
-    id: 'buque-pelucia',
-    hiddenAddons: ['addon-pelucia'],
-    name: 'Buquê com Pelúcia',
-    price: 110,
+    id: 'buque-personagem',
+    name: 'Buquê de Rosas com Personagem',
+    price: 85,
     category: 'Buquês',
     description:
-      'Rosas eternas em bordô floral e rosa queimado acompanhadas de uma delicada pelúcia creme. Presente afetivo e atemporal com acabamento de alta floricultura.',
+      'Rosas eternas com o enfeite de um personagem no centro. Tamanho a combinar.',
     stock: 0,
-    status: 'Ativo', // stock 0 + Ativo => Sob Encomenda
+    status: 'Ativo',
     featured: true,
-    image: './images/buque-pelucia.jpg',
+    image: './images/buque-personagem.jpg',
+  },
+  {
+    id: 'cesta-presente',
+    hiddenAddons: ['addon-balao'],
+    name: 'Cesta Presente',
+    price: 90,
+    category: 'Cestas',
+    description:
+      'Cesta com chocolates, flores eternas e balão de coração. Montagem a combinar.',
+    stock: 0,
+    status: 'Ativo',
+    featured: false,
+    image: './images/cesta.jpg',
   },
   {
     id: 'vaso-decorativo',
@@ -53,11 +64,11 @@ export const INITIAL_PRODUCTS = [
     price: 45,
     category: 'Vasos',
     description:
-      'Vaso minimalista em cerâmica fosca com arranjo permanente de flores eternas e folhagens preservadas. Ideal para compor mesas, aparadores e ambientes elegantes.',
-    stock: 8,
+      'Vasinho com flor feita à mão, para decorar ou presentear.',
+    stock: 0,
     status: 'Ativo',
     featured: false,
-    image: './images/vaso-decorativo.jpg',
+    image: './images/vaso.jpg',
   },
   {
     id: 'aliancas-compromisso',
@@ -65,11 +76,11 @@ export const INITIAL_PRODUCTS = [
     price: 30,
     category: 'Alianças',
     description:
-      'Par de alianças de compromisso com acabamento polido, apresentadas em estojo aveludado bordô para eternizar pedidos e momentos especiais.',
-    stock: 10,
+      'Unidade R$ 30, par R$ 60, trio com unitária R$ 85.',
+    stock: 0,
     status: 'Ativo',
     featured: false,
-    image: './images/aliancas-compromisso.jpg',
+    image: './images/aliancas.jpg',
   },
 ];
 
