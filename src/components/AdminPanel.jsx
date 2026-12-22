@@ -58,6 +58,123 @@ function Arrows({ index, total, label, onMove }) {
   );
 }
 
+// Botão que escolhe uma foto do celular, envia e devolve o endereço dela.
+function PhotoButton({ label, onPhoto, className = SECONDARY }) {
+  const [state, setState] = useState('');
+  const pick = async (e) => {
+    const input = e.target;
+    const file = input.files?.[0];
+    if (!file) return;
+    setState('sending');
+    try {
+      const blob = await compressImage(file);
+      const image = supabase
+        ? await uploadPhoto(blob)
+        : await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result);
+            reader.onerror = reject;
+            reader.readAsDataURL(blob);
+          });
+      onPhoto(image);
+      setState('');
+    } catch {
+      setState('error');
+    } finally {
+      input.value = '';
+    }
+  };
+  return (
+    <div>
+      <label className={`${className} block text-center cursor-pointer`}>
+        {state === 'sending' ? 'Enviando a foto...' : label}
+        <input type="file" accept="image/*" className="sr-only" disabled={state === 'sending'} onChange={pick} />
+      </label>
+      {state === 'error' && <p role="alert" className="text-sm text-[#6D1D3A] mt-1">Não consegui enviar. Veja a internet e tente de novo.</p>}
+    </div>
+  );
+}
+
+const SHELVES = [
+  { flag: 'isNew', key: 'newTitle', fallback: 'Novidades' },
+  { flag: 'bestSeller', key: 'bestTitle', fallback: 'Mais vendidos' },
+];
+
+function Showcase({ products, setProducts, settings, setSettings }) {
+  const saved = settings.home || {};
+  const [home, setHome] = useState(saved);
+  const patch = (id, change) => setProducts((prev) => prev.map((p) => (p.id === id ? { ...p, ...change } : p)));
+  const saveHome = (change) => setSettings((prev) => ({ ...prev, home: { ...(prev.home || {}), ...change } }));
+  const field = (name, label, placeholder) => (
+    <Field label={label}>
+      <input className={INPUT} maxLength={name === 'text' ? 160 : 45} value={home[name] || ''} placeholder={placeholder}
+        onChange={(e) => setHome((h) => ({ ...h, [name]: e.target.value }))} />
+    </Field>
+  );
+
+  return (
+    <>
+      <h1 className="font-editorial text-3xl">Página inicial</h1>
+
+      <div className={`${CARD} space-y-3`}>
+        <h2 className="text-lg font-medium">Foto de capa</h2>
+        <img src={saved.image || './images/hero-editorial.jpg'} alt="Capa atual" className="w-40 mx-auto aspect-[4/5] object-cover" />
+        <PhotoButton label="Trocar a foto de capa" onPhoto={(image) => saveHome({ image })} />
+      </div>
+
+      <form className={`${CARD} space-y-4`} onSubmit={(e) => {
+        e.preventDefault();
+        const { image, ...texts } = home;
+        saveHome(texts);
+      }}>
+        <h2 className="text-lg font-medium">Textos</h2>
+        <p className="text-sm text-[#1C1C1E]/60">Deixe em branco para usar o texto de sempre.</p>
+        {field('title', 'Frase grande da capa', 'Flores que não murcham')}
+        {field('text', 'Texto embaixo da frase', 'Buquês e arranjos de flores eternas...')}
+        {SHELVES.map((s) => <React.Fragment key={s.key}>{field(s.key, `Nome da vitrine “${s.fallback}”`, s.fallback)}</React.Fragment>)}
+        <button type="submit" className={PRIMARY}>Salvar textos</button>
+      </form>
+
+      {SHELVES.map(({ flag, key, fallback }) => {
+        const title = saved[key] || fallback;
+        const chosen = products.filter((p) => p[flag]);
+        return (
+          <section key={flag} aria-label={title} className={`${CARD} space-y-3`}>
+            <h2 className="text-lg font-medium">{title} ({chosen.length})</h2>
+            {chosen.map((p) => (
+              <div key={p.id} className="flex gap-3 border-t border-[#1C1C1E]/10 pt-3">
+                <img src={p.image} alt="" className="w-20 h-24 object-cover" />
+                <div className="flex-1 space-y-2">
+                  <p className="text-base">{p.name}</p>
+                  <PhotoButton label="Trocar a foto" className="py-2 px-3 border border-[#1C1C1E]/20 text-sm" onPhoto={(image) => patch(p.id, { image, fit: undefined })} />
+                  <button type="button" className="w-full py-2 px-3 border border-[#1C1C1E]/20 text-sm text-[#6D1D3A]" onClick={() => patch(p.id, { [flag]: false })}>Tirar daqui</button>
+                </div>
+              </div>
+            ))}
+            <select aria-label={`Colocar produto em ${title}`} className={INPUT} value="" onChange={(e) => e.target.value && patch(e.target.value, { [flag]: true })}>
+              <option value="">+ Colocar um produto aqui</option>
+              {products.filter((p) => !p[flag]).map((p) => <option key={p.id} value={p.id}>{p.name} — {formatBRL(p.price)}</option>)}
+            </select>
+          </section>
+        );
+      })}
+    </>
+  );
+}
+
+// Preço que dá para corrigir direto na lista.
+function QuickPrice({ product, onSave }) {
+  const [value, setValue] = useState(String(product.price));
+  const changed = money(value) > 0 && money(value) !== Number(product.price);
+  return (
+    <form className="flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); if (changed) onSave(money(value)); }}>
+      <label className="text-sm text-[#1C1C1E]/60" htmlFor={`preco-${product.id}`}>R$</label>
+      <input id={`preco-${product.id}`} aria-label={`Preço de ${product.name}`} inputMode="decimal" className="w-28 border border-[#1C1C1E]/20 px-3 py-2 text-base" value={value} onChange={(e) => setValue(e.target.value)} />
+      {changed && <button type="submit" className="px-3 py-2 bg-[#6D1D3A] text-white text-sm">Salvar preço</button>}
+    </form>
+  );
+}
+
 function ProductWizard({ product, categories, addons, onSave, onCancel }) {
   const [step, setStep] = useState(0);
   const [form, setForm] = useState(() => ({
@@ -273,6 +390,7 @@ export default function AdminPanel({
   const [editing, setEditing] = useState(null);
   const [category, setCategory] = useState('');
   const [notice, setNotice] = useState('');
+  const [search, setSearch] = useState('');
   const [whatsapp, setWhatsapp] = useState(settings.whatsapp);
   const [banner, setBanner] = useState(settings.notice || '');
   const [nextPassword, setNextPassword] = useState('');
@@ -354,6 +472,7 @@ export default function AdminPanel({
   const zones = settings.delivery || [];
   const MENU = [
     ['novo', 'Colocar um produto novo', 'Foto, nome e preço, um passo de cada vez'],
+    ['vitrine', 'Arrumar a página inicial', 'Capa, textos, novidades e mais vendidos'],
     ['produtos', 'Mudar meus produtos', `Preço, foto, ordem ou mais vendidos (${products.length})`],
     ['frete', 'Preço da entrega', zones.length ? `${zones.length} bairros cadastrados` : 'Nenhum bairro cadastrado ainda'],
     ['extras', 'Extras', 'Chocolate, pelúcia, cartão'],
@@ -395,6 +514,10 @@ export default function AdminPanel({
           </>
         )}
 
+        {screen === 'vitrine' && (
+          <Showcase products={products} setProducts={setProducts} settings={settings} setSettings={setSettings} />
+        )}
+
         {screen === 'novo' && (
           <ProductWizard
             key={editing?.id || 'novo'}
@@ -413,7 +536,10 @@ export default function AdminPanel({
           <>
             <h1 className="font-editorial text-3xl">Meus produtos</h1>
             <p className="text-base">As setas mudam a ordem em que aparecem no site.</p>
-            {products.map((p, index) => (
+            <input type="search" aria-label="Procurar produto" className={INPUT} placeholder="Procurar pelo nome ou categoria" value={search} onChange={(e) => setSearch(e.target.value)} />
+            {products.map((p, index) => ({ p, index }))
+              .filter(({ p }) => `${p.name} ${p.category}`.toLowerCase().includes(search.trim().toLowerCase()))
+              .map(({ p, index }) => (
               <div key={p.id} className={`${CARD} space-y-3`}>
                 <div className="flex items-center justify-between">
                   <span className="text-sm text-[#1C1C1E]/60">Posição {index + 1}{p.bestSeller ? ' • Mais vendido' : ''}</span>
@@ -423,10 +549,14 @@ export default function AdminPanel({
                   <img src={p.image} alt="" className="w-20 h-24 object-cover" />
                   <div>
                     <p className="text-lg font-medium">{p.name}</p>
-                    <p className="text-base text-[#6D1D3A]">{formatBRL(p.price)}</p>
+                    <QuickPrice key={p.price} product={p} onSave={(price) => setProducts((prev) => prev.map((x) => (x.id === p.id ? { ...x, price } : x)))} />
                     <p className="text-sm text-[#1C1C1E]/60">{SITUATIONS.find((s) => s.id === situationOf(p)).title}</p>
                   </div>
                 </div>
+                <PhotoButton label="Trocar só a foto" onPhoto={(image) => setProducts((prev) => prev.map((x) => (x.id === p.id ? { ...x, image, fit: undefined } : x)))} />
+                {index > 0 && (
+                  <button type="button" className={SECONDARY} onClick={() => setProducts((prev) => [p, ...prev.filter((x) => x.id !== p.id)])}>Colocar em primeiro</button>
+                )}
                 <div className="grid grid-cols-2 gap-2">
                   <button type="button" className={SECONDARY} onClick={() => { setEditing(p); go('novo'); }}>Mudar</button>
                   <button type="button" className={`${SECONDARY} text-[#6D1D3A]`}

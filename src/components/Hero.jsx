@@ -1,7 +1,7 @@
 import React from 'react';
 import { ArrowDown } from 'lucide-react';
 
-export default function Hero() {
+export default function Hero({ home = {} }) {
   const scrollToCatalog = () => {
     const el = document.getElementById('catalogo');
     if (el) el.scrollIntoView({ behavior: 'smooth' });
@@ -18,12 +18,11 @@ export default function Hero() {
             </p>
 
             <h1 className="font-editorial text-4xl sm:text-6xl lg:text-[64px] leading-[1.06] text-[#1C1C1E] font-normal tracking-tight">
-              Flores que não murcham
+              {home.title || 'Flores que não murcham'}
             </h1>
 
             <p className="text-sm sm:text-base text-[#1C1C1E]/70 font-light max-w-md mx-auto lg:mx-0 leading-relaxed">
-              Buquês e arranjos de flores eternas, por encomenda, com entrega
-              em Macapá e região.
+              {home.text || 'Buquês e arranjos de flores eternas, por encomenda, com entrega em Macapá e região.'}
             </p>
 
             <div className="pt-2 flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-5">
@@ -52,7 +51,7 @@ export default function Hero() {
             <div className="relative max-w-[260px] sm:max-w-lg mx-auto">
               <div className="aspect-[4/5] w-full overflow-hidden bg-white">
                 <img
-                  src="./images/hero-editorial.jpg"
+                  src={home.image || './images/hero-editorial.jpg'}
                   alt="Arranjo de flores eternas realistas May Flowers"
                   className="w-full h-full object-cover object-center transition-transform duration-700 hover:scale-[1.02]"
                 />

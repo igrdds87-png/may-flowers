@@ -214,10 +214,10 @@ export default function App() {
       />
 
       <main className="relative z-10">
-        <Hero />
+        <Hero home={settings.home} />
 
         {/* Catalog Section */}
-        {activeCategory === 'Todos' && [['isNew', 'Novidades'], ['bestSeller', 'Mais vendidos']].map(([flag, title]) => {
+        {activeCategory === 'Todos' && [['isNew', settings.home?.newTitle || 'Novidades'], ['bestSeller', settings.home?.bestTitle || 'Mais vendidos']].map(([flag, title]) => {
           const list = products.filter((p) => p[flag] && p.status === 'Ativo');
           return list.length > 0 && (
             <section key={flag} aria-label={title} className="max-w-7xl mx-auto px-4 sm:px-8 pt-12 sm:pt-16">
