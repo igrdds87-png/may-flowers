@@ -145,6 +145,7 @@ export default function ProductModal({ product, addons, onClose, onAddToCart }) 
                           >
                             {checked && <Check className="w-3 h-3 stroke-[2.5]" />}
                           </span>
+                          {addon.image && <img src={addon.image} alt="" className="w-14 h-14 object-cover bg-white shrink-0" />}
                           <span className="text-xs sm:text-sm text-[#1C1C1E]">
                             + {addon.name}
                           </span>

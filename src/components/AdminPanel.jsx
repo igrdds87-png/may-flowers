@@ -347,18 +347,19 @@ function ProductWizard({ product, categories, addons, onSave, onCancel }) {
 }
 
 // Lista simples de "nome + valor", usada no frete e nos extras.
-function PriceList({ items, onChange, nameLabel, valueLabel, addLabel, prefix }) {
+function PriceList({ items, onChange, nameLabel, valueLabel, addLabel, prefix, photos = false }) {
   const [name, setName] = useState('');
   const [value, setValue] = useState('');
   const [editing, setEditing] = useState(null);
+  const [image, setImage] = useState('');
   const [warning, setWarning] = useState('');
-  const reset = () => { setName(''); setValue(''); setEditing(null); setWarning(''); };
+  const reset = () => { setName(''); setValue(''); setImage(''); setEditing(null); setWarning(''); };
   const submit = (e) => {
     e.preventDefault();
     if (!name.trim() || value === '') return;
     if (!/\d/.test(value)) return setWarning('No valor, digite um número. Ex: 10 ou 10,50');
     if (items.some((i) => i.id !== editing && plain(i.name) === plain(name))) return setWarning('Já existe um com esse nome. Use o botão “Mudar” dele.');
-    const item = { id: editing || newId(prefix), name: name.trim(), price: money(value) };
+    const item = { id: editing || newId(prefix), name: name.trim(), price: money(value), ...(image && { image }) };
     onChange(editing ? items.map((i) => (i.id === editing ? item : i)) : [...items, item]);
     reset();
   };
@@ -367,18 +368,27 @@ function PriceList({ items, onChange, nameLabel, valueLabel, addLabel, prefix })
       <form onSubmit={submit} className={`${CARD} space-y-4`}>
         <Field label={nameLabel}><input required className={INPUT} value={name} onChange={(e) => setName(e.target.value)} /></Field>
         <Field label={valueLabel}><input required className={INPUT} inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} /></Field>
+        {photos && (
+          <div className="space-y-2">
+            <p className="text-base font-medium">Foto (se quiser)</p>
+            {image && <img src={image} alt="Foto do extra" className="w-24 h-24 object-cover" />}
+            <PhotoButton label={image ? 'Trocar a foto' : 'Escolher foto do celular'} onPhoto={setImage} />
+            {image && <button type="button" className={SECONDARY} onClick={() => setImage('')}>Tirar a foto</button>}
+          </div>
+        )}
         <button type="submit" className={PRIMARY}>{editing ? 'Salvar mudança' : addLabel}</button>
         {editing && <button type="button" className={SECONDARY} onClick={reset}>Cancelar</button>}
         {warning && <p role="alert" className="text-sm text-[#6D1D3A]">{warning}</p>}
       </form>
       {items.map((i) => (
         <div key={i.id} className={`${CARD} flex items-center gap-3`}>
+          {i.image && <img src={i.image} alt="" className="w-14 h-14 object-cover" />}
           <div className="flex-1">
             <p className="text-base font-medium">{i.name}</p>
             <p className="text-sm text-[#6D1D3A]">{formatBRL(i.price)}</p>
           </div>
           <button type="button" className="px-3 py-2 border border-[#1C1C1E]/20 text-sm"
-            onClick={() => { setEditing(i.id); setName(i.name); setValue(String(i.price)); window.scrollTo(0, 0); }}>Mudar</button>
+            onClick={() => { setEditing(i.id); setName(i.name); setValue(String(i.price)); setImage(i.image || ''); setWarning(''); window.scrollTo(0, 0); }}>Mudar</button>
           <button type="button" className="px-3 py-2 border border-[#1C1C1E]/20 text-sm text-[#6D1D3A]"
             onClick={() => window.confirm(`Apagar "${i.name}"?`) && onChange(items.filter((x) => x.id !== i.id))}>Apagar</button>
         </div>
@@ -591,7 +601,7 @@ export default function AdminPanel({
           <>
             <h1 className="font-editorial text-3xl">Extras</h1>
             <p className="text-base">Coisas que o cliente pode acrescentar a um produto.</p>
-            <PriceList items={addons} prefix="addon" nameLabel="Nome do extra" valueLabel="Preço (R$)" addLabel="Adicionar extra" onChange={setAddons} />
+            <PriceList items={addons} prefix="addon" photos nameLabel="Nome do extra" valueLabel="Preço (R$)" addLabel="Adicionar extra" onChange={setAddons} />
           </>
         )}
 
