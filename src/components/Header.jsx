@@ -1,5 +1,5 @@
 import React from 'react';
-import { ShoppingBag } from 'lucide-react';
+import { ShoppingBag, Instagram } from 'lucide-react';
 
 export default function Header({
   categories = [],
@@ -15,9 +15,16 @@ export default function Header({
       <div className="max-w-7xl mx-auto px-4 sm:px-8">
         {/* Top Row: Minimalist editorial logo & bag */}
         <div className="flex items-center justify-between h-14 sm:h-20">
-          <div className="hidden sm:block text-[11px] uppercase tracking-[0.22em] text-[#1C1C1E]/60">
-            Macapá, AP
-          </div>
+          <a
+            href="https://instagram.com/may_flowers_mcp"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Instagram da May Flowers"
+            className="inline-flex items-center gap-2 py-2 pr-2 text-[11px] uppercase tracking-[0.18em] text-[#6D1D3A]"
+          >
+            <Instagram className="w-5 h-5 stroke-[1.5]" />
+            <span className="hidden sm:inline">Instagram</span>
+          </a>
 
           <a
             href="#inicio"

@@ -70,3 +70,12 @@
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+/* Rosa da abertura: forma, segura, apaga (3 vezes) */
+.intro-line { stroke-dasharray: 1 2; stroke-dashoffset: 1.01; animation: intro-draw 2.3s ease-in-out 3 forwards; }
+@keyframes intro-draw {
+  0% { stroke-dashoffset: 1.01; }
+  55%, 75% { stroke-dashoffset: 0; }
+  100% { stroke-dashoffset: 1.01; }
+}
+@media (prefers-reduced-motion: reduce) { .intro-line { animation: none; stroke-dashoffset: 0; } }

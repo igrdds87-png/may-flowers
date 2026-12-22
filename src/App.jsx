@@ -1,6 +1,7 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { Instagram, MapPin, MessageCircle } from 'lucide-react';
 import FallingFlowers from './components/FallingFlowers';
+import Intro from './components/Intro';
 import Header from './components/Header';
 import Hero from './components/Hero';
 import ProductCard from './components/ProductCard';
@@ -32,6 +33,15 @@ export default function App() {
   );
 
   useEffect(() => saveToStorage(STORAGE_KEYS.CART, cart), [cart]);
+
+  // A abertura aparece uma vez por visita, e nunca no painel.
+  const [intro, setIntro] = useState(() => {
+    try { return !sessionStorage.getItem('mf_intro'); } catch { return true; }
+  });
+  const endIntro = useCallback(() => {
+    try { sessionStorage.setItem('mf_intro', '1'); } catch { /* navegação privada */ }
+    setIntro(false);
+  }, []);
 
   // Com produto ou sacola abertos, o "voltar" do celular fecha a janela em vez de sair do site.
   const overlayOpen = Boolean(selectedProduct) || isCartOpen;
@@ -171,6 +181,10 @@ export default function App() {
     setCategories(DEFAULT_CATALOG.categories);
     setSettings(DEFAULT_CATALOG.settings);
   };
+
+  if (intro && !isAdminRoute && status !== 'error') {
+    return <Intro ready={status === 'ready'} onDone={endIntro} />;
+  }
 
   if (status !== 'ready') {
     return (

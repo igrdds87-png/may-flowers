@@ -35,14 +35,6 @@ export default function Hero({ home = {} }) {
                 <ArrowDown className="w-3.5 h-3.5 stroke-[1.5]" />
               </button>
 
-              <a
-                href="https://instagram.com/may_flowers_mcp"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-[11px] uppercase tracking-[0.2em] text-[#6D1D3A] underline underline-offset-4 py-2"
-              >
-                @may_flowers_mcp
-              </a>
             </div>
           </div>
 
